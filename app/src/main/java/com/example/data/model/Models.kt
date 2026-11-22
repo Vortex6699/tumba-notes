@@ -57,15 +57,9 @@ enum class ViewSection(val id: String, val title: String) {
     HOME("home", "Home"),
     ALL("all", "All Notes"),
     REMINDERS("reminders", "Reminders"),
-    FAVORITES("favorites", "Favorites"),
-    RECENT("recent", "Recent"),
     ARCHIVE("archive", "Archive"),
     TRASH("trash", "Trash"),
-    FOLDERS("folders", "Folders"),
-    CALENDAR("calendar", "Calendar"),
-    GRAPH("graph", "Graph"),
-    TEMPLATES("templates", "Templates"),
-    ANALYTICS("analytics", "Analytics")
+    FOLDERS("folders", "Folders")
 }
 
 data class NoteLink(

@@ -16,6 +16,9 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
+import com.example.ui.components.CheckboxSpan
+import com.example.ui.components.ChecklistMutedSpan
+import com.example.ui.components.ChecklistStrikeSpan
 import kotlin.math.max
 import kotlin.math.min
 
@@ -33,7 +36,8 @@ object RichTextConverter {
         textColor: Int = Color.parseColor("#F1F1F1"),
         accentColor: Int = Color.parseColor("#B7B9BE"),
         mutedColor: Int = Color.parseColor("#92959B"),
-        codeBgColor: Int = Color.parseColor("#26282C")
+        codeBgColor: Int = Color.parseColor("#26282C"),
+        density: Float = 1f
     ): SpannableStringBuilder {
         val ssb = SpannableStringBuilder()
         if (rawContent.isBlank()) return ssb
@@ -75,7 +79,9 @@ object RichTextConverter {
                 // Checkbox unchecked
                 trimmed.startsWith("[ ] ") || trimmed.startsWith("☐ ") -> {
                     val text = if (trimmed.startsWith("[ ] ")) trimmed.removePrefix("[ ] ") else trimmed.removePrefix("☐ ")
+                    val markerStart = ssb.length
                     ssb.append(CHECKBOX_UNCHECKED).append(text)
+                    ssb.setSpan(CheckboxSpan(density, false), markerStart, markerStart + CHECKBOX_UNCHECKED.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 // Checkbox checked
                 trimmed.startsWith("[x] ") || trimmed.startsWith("[X] ") || trimmed.startsWith("☑ ") -> {
@@ -87,8 +93,12 @@ object RichTextConverter {
                     val itemStart = ssb.length
                     ssb.append(CHECKBOX_CHECKED).append(text)
                     val itemEnd = ssb.length
-                    ssb.setSpan(StrikethroughSpan(), itemStart, itemEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    ssb.setSpan(ForegroundColorSpan(mutedColor), itemStart, itemEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    ssb.setSpan(CheckboxSpan(density, true), itemStart, itemStart + CHECKBOX_CHECKED.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    val contentStart = itemStart + CHECKBOX_CHECKED.length
+                    if (contentStart < itemEnd) {
+                        ssb.setSpan(ChecklistStrikeSpan(), contentStart, itemEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        ssb.setSpan(ChecklistMutedSpan(mutedColor), contentStart, itemEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                 }
                 // Blockquote
                 trimmed.startsWith("> ") -> {
@@ -343,6 +353,7 @@ object RichTextConverter {
         // Collect inline ranges for bold, italic, strikethrough, links
         val styles = spanned.getSpans(lineStart, lineEnd, StyleSpan::class.java)
         val strikes = spanned.getSpans(lineStart, lineEnd, StrikethroughSpan::class.java)
+            .filterNot { it is ChecklistStrikeSpan }
         val urls = spanned.getSpans(lineStart, lineEnd, URLSpan::class.java)
         val codes = spanned.getSpans(lineStart, lineEnd, TypefaceSpan::class.java).filter { it.family == "monospace" }
 

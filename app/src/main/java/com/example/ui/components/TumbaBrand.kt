@@ -198,7 +198,7 @@ fun TumbaSectionLabel(
             modifier = Modifier
                 .size(width = 3.dp, height = 13.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Brush.verticalGradient(listOf(tint, colors.accentSecondary)))
+                .background(tint)
         )
         Spacer(modifier = Modifier.width(7.dp))
         Text(

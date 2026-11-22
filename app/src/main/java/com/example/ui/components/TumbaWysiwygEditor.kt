@@ -3,6 +3,8 @@ package com.example.ui.components
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.Editable
@@ -15,6 +17,7 @@ import android.text.style.BulletSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.QuoteSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.ReplacementSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
@@ -39,12 +42,14 @@ class TumbaWysiwygState {
     var onContentChange: ((String) -> Unit)? = null
     /** True while the buffer is rewritten programmatically, so the watcher stays quiet. */
     var isUpdatingInternally = false
+    /** Reports whether the editor is focused or text is selected (formatting is relevant). */
+    var onEditorActiveChanged: ((Boolean) -> Unit)? = null
 
     // Undo / Redo stacks
     val undoStack = mutableListOf<CharSequence>()
     val redoStack = mutableListOf<CharSequence>()
 
-    fun setContent(rawContent: String, textColor: Int, accentColor: Int, mutedColor: Int, codeBgColor: Int) {
+    fun setContent(rawContent: String, textColor: Int, accentColor: Int, mutedColor: Int, codeBgColor: Int, density: Float = 1f) {
         val et = editText ?: return
         isUpdatingInternally = true
         val styled = RichTextConverter.fromFormattedString(
@@ -52,7 +57,8 @@ class TumbaWysiwygState {
             textColor = textColor,
             accentColor = accentColor,
             mutedColor = mutedColor,
-            codeBgColor = codeBgColor
+            codeBgColor = codeBgColor,
+            density = density
         )
         et.setText(styled)
         et.setSelection(et.text?.length ?: 0)
@@ -145,6 +151,20 @@ class TumbaWysiwygState {
         onContentChange?.invoke(getContent())
     }
 
+    fun toggleUnderline() {
+        val et = editText ?: return
+        val text = et.text ?: return
+        val start = min(et.selectionStart, et.selectionEnd)
+        val end = max(et.selectionStart, et.selectionEnd)
+        if (start == end) return
+        snapshotForUndo()
+        val existing = text.getSpans(start, end, UnderlineSpan::class.java)
+        if (existing.isNotEmpty()) existing.forEach { text.removeSpan(it) }
+        else text.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+        et.setSelection(start, end)
+        onContentChange?.invoke(getContent())
+    }
+
     fun toggleStrikethrough() {
         val et = editText ?: return
         val text = et.text ?: return
@@ -214,19 +234,24 @@ class TumbaWysiwygState {
                 // Toggle to checked
                 text.replace(lineStart, lineStart + RichTextConverter.CHECKBOX_UNCHECKED.length, RichTextConverter.CHECKBOX_CHECKED)
                 val lineEnd = text.toString().indexOf('\n', lineStart).let { if (it == -1) text.length else it }
-                text.setSpan(StrikethroughSpan(), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text.setSpan(ForegroundColorSpan(mutedColor), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(CheckboxSpan(et.resources.displayMetrics.density, true), lineStart, lineStart + RichTextConverter.CHECKBOX_CHECKED.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val contentStart = lineStart + RichTextConverter.CHECKBOX_CHECKED.length
+                text.setSpan(ChecklistStrikeSpan(), contentStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(ChecklistMutedSpan(mutedColor), contentStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             lineText.startsWith(RichTextConverter.CHECKBOX_CHECKED) -> {
                 // Toggle to unchecked
                 text.replace(lineStart, lineStart + RichTextConverter.CHECKBOX_CHECKED.length, RichTextConverter.CHECKBOX_UNCHECKED)
                 val lineEnd = text.toString().indexOf('\n', lineStart).let { if (it == -1) text.length else it }
-                text.getSpans(lineStart, lineEnd, StrikethroughSpan::class.java).forEach { text.removeSpan(it) }
-                text.getSpans(lineStart, lineEnd, ForegroundColorSpan::class.java).forEach { text.removeSpan(it) }
+                val contentStart = lineStart + RichTextConverter.CHECKBOX_UNCHECKED.length
+                text.setSpan(CheckboxSpan(et.resources.displayMetrics.density, false), lineStart, lineStart + RichTextConverter.CHECKBOX_UNCHECKED.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.getSpans(contentStart, lineEnd, ChecklistStrikeSpan::class.java).forEach { text.removeSpan(it) }
+                text.getSpans(contentStart, lineEnd, ChecklistMutedSpan::class.java).forEach { text.removeSpan(it) }
             }
             else -> {
                 // Insert new unchecked checkbox at line start
                 text.insert(lineStart, RichTextConverter.CHECKBOX_UNCHECKED)
+                text.setSpan(CheckboxSpan(et.resources.displayMetrics.density, false), lineStart, lineStart + RichTextConverter.CHECKBOX_UNCHECKED.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         et.setSelection(min(cursor + RichTextConverter.CHECKBOX_UNCHECKED.length, text.length))
@@ -481,6 +506,47 @@ class TumbaWysiwygState {
     }
 }
 
+class ChecklistStrikeSpan : StrikethroughSpan()
+class ChecklistMutedSpan(color: Int) : ForegroundColorSpan(color)
+
+/** Draws checklist markers as a consistent native-looking control while retaining Markdown text. */
+class CheckboxSpan(private val density: Float, private val checked: Boolean) : ReplacementSpan() {
+    private val amber = Color.rgb(214, 165, 108)
+
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int = (28f * density).toInt()
+
+    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val box = 18f * density
+        val left = x + (getSize(paint, text, start, end, null) - box) / 2f
+        val metrics = paint.fontMetricsInt
+        val cy = y + (metrics.ascent + metrics.descent) / 2f
+        val rect = android.graphics.RectF(left, cy - box / 2f, left + box, cy + box / 2f)
+        val oldColor = paint.color
+        val oldStyle = paint.style
+        val oldWidth = paint.strokeWidth
+        paint.color = if (checked) amber else oldColor
+        paint.style = if (checked) Paint.Style.FILL else Paint.Style.STROKE
+        paint.strokeWidth = 1.6f * density
+        canvas.drawRoundRect(rect, 4f * density, 4f * density, paint)
+        if (checked) {
+            paint.color = Color.rgb(30, 30, 30)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f * density
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
+            val path = android.graphics.Path().apply {
+                moveTo(left + box * .25f, cy)
+                lineTo(left + box * .43f, cy + box * .18f)
+                lineTo(left + box * .76f, cy - box * .2f)
+            }
+            canvas.drawPath(path, paint)
+        }
+        paint.color = oldColor
+        paint.style = oldStyle
+        paint.strokeWidth = oldWidth
+    }
+}
+
 @Composable
 fun TumbaWysiwygEditor(
     state: TumbaWysiwygState,
@@ -525,7 +591,7 @@ fun TumbaWysiwygEditor(
                 gravity = Gravity.TOP or Gravity.START
                 imeOptions = EditorInfo.IME_ACTION_NONE
                 isVerticalScrollBarEnabled = true
-                setLineSpacing(0f, 1.4f)
+                setLineSpacing(0f, 1.55f)
 
                 typeface = when (fontFamilyStyle) {
                     "serif" -> Typeface.SERIF
@@ -536,6 +602,10 @@ fun TumbaWysiwygEditor(
                 // Checkbox tap detection
                 setOnCheckboxTapListener { tappedLineStart ->
                     state.toggleChecklist(mutedColorInt, tappedLineStart)
+                }
+
+                onEditorActiveListener = { active ->
+                    state.onEditorActiveChanged?.invoke(active)
                 }
 
                 // URL tap detection: internal note links stay in the app, web links leave it
@@ -562,7 +632,8 @@ fun TumbaWysiwygEditor(
                     textColor = primaryTextColorInt,
                     accentColor = accentColorInt,
                     mutedColor = mutedColorInt,
-                    codeBgColor = codeBgColorInt
+                    codeBgColor = codeBgColorInt,
+                    density = ctx.resources.displayMetrics.density
                 )
 
                 // Text change watcher
@@ -595,6 +666,17 @@ class TumbaRichEditText(context: Context) : EditText(context) {
 
     private var onCheckboxTap: ((Int) -> Unit)? = null
     var onLinkClickListener: ((String) -> Unit)? = null
+    var onEditorActiveListener: ((Boolean) -> Unit)? = null
+
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        onEditorActiveListener?.invoke(isFocused || selStart != selEnd)
+    }
+
+    override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(focused, direction, previouslyFocusedRect)
+        onEditorActiveListener?.invoke(focused || selectionStart != selectionEnd)
+    }
 
     fun setOnCheckboxTapListener(listener: (Int) -> Unit) {
         onCheckboxTap = listener

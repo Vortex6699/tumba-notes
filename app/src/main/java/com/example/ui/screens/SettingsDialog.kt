@@ -72,9 +72,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.BuildConfig
 import com.example.data.model.AppSettings
 import com.example.ui.theme.LocalTumbaColors
 import com.example.ui.theme.LocalTumbaStrings
+import com.example.ui.theme.TumbaSans
 
 @Composable
 fun SettingsDialog(
@@ -146,20 +148,22 @@ fun SettingsDialog(
                 ) {
                     Column {
                         Text(
-                            text = strings.settingsAndData,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = strings.settings,
+                            fontFamily = TumbaSans,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "TUMBA NOTES v1.0.0 — Offline Personal Notes",
-                            fontSize = 10.5.sp,
+                            text = "TUMBA NOTES · v${BuildConfig.VERSION_NAME} · Offline",
+                            fontFamily = TumbaSans,
+                            fontSize = 11.sp,
                             color = colors.textSecondary
                         )
                     }
 
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Close, contentDescription = strings.cancel, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                     }
                 }
 
@@ -222,7 +226,7 @@ fun SettingsDialog(
                                 LanguageOptionCard(
                                     code = "en",
                                     nativeName = strings.english,
-                                    subtitle = "English language",
+                                    subtitle = strings.english,
                                     flagEmoji = "🇬🇧",
                                     isSelected = settings.language == "en",
                                     onClick = { onUpdateSetting("language", "en") }
@@ -232,45 +236,16 @@ fun SettingsDialog(
 
                         "appearance" -> {
                             // Theme mode
-                            Text("GRAPHITE THEME", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                            Text(strings.appearance.uppercase(), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ThemeCard("dark", strings.themeObsidian, settings.theme == "dark", modifier = Modifier.weight(1f)) {
+                                ThemeCard("dark", strings.themeObsidian, settings.theme != "light", modifier = Modifier.weight(1f)) {
                                     onUpdateSetting("theme", "dark")
-                                }
-                                ThemeCard("dim", strings.themeSlate, settings.theme == "dim", modifier = Modifier.weight(1f)) {
-                                    onUpdateSetting("theme", "dim")
                                 }
                                 ThemeCard("light", strings.themePaper, settings.theme == "light", modifier = Modifier.weight(1f)) {
                                     onUpdateSetting("theme", "light")
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            // Accent Nuance
-                            Text(strings.accentNuance, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    "silver" to "Silver",
-                                    "titanium" to "Titanium",
-                                    "platinum" to "Platinum",
-                                    "gold" to "Gold",
-                                    "ice" to "Ice"
-                                ).forEach { (accKey, accLabel) ->
-                                    AccentChip(
-                                        name = accLabel,
-                                        key = accKey,
-                                        isSelected = settings.accent.equals(accKey, ignoreCase = true),
-                                        onClick = { onUpdateSetting("accent", accKey) }
-                                    )
                                 }
                             }
 
@@ -310,13 +285,13 @@ fun SettingsDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FontCard("sans", "System Sans", "Modern", settings.editorFontFamily == "sans", Modifier.weight(1f)) {
+                                FontCard("sans", strings.fontSans, strings.fontSansDescription, settings.editorFontFamily == "sans", Modifier.weight(1f)) {
                                     onUpdateSetting("editorFontFamily", "sans")
                                 }
-                                FontCard("serif", "Editorial Serif", "Classic", settings.editorFontFamily == "serif", Modifier.weight(1f)) {
+                                FontCard("serif", strings.fontSerif, strings.fontSerifDescription, settings.editorFontFamily == "serif", Modifier.weight(1f)) {
                                     onUpdateSetting("editorFontFamily", "serif")
                                 }
-                                FontCard("mono", "Developer Mono", "Code", settings.editorFontFamily == "mono", Modifier.weight(1f)) {
+                                FontCard("mono", strings.fontMono, strings.fontMonoDescription, settings.editorFontFamily == "mono", Modifier.weight(1f)) {
                                     onUpdateSetting("editorFontFamily", "mono")
                                 }
                             }
@@ -329,13 +304,13 @@ fun SettingsDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OptionCard("small", "Small (14sp)", settings.fontSize == "small", Modifier.weight(1f)) {
+                                OptionCard("small", strings.fontSizeSmall, settings.fontSize == "small", Modifier.weight(1f)) {
                                     onUpdateSetting("fontSize", "small")
                                 }
-                                OptionCard("medium", "Medium (16sp)", settings.fontSize == "medium", Modifier.weight(1f)) {
+                                OptionCard("medium", strings.fontSizeMedium, settings.fontSize == "medium", Modifier.weight(1f)) {
                                     onUpdateSetting("fontSize", "medium")
                                 }
-                                OptionCard("large", "Large (18sp)", settings.fontSize == "large", Modifier.weight(1f)) {
+                                OptionCard("large", strings.fontSizeLarge, settings.fontSize == "large", Modifier.weight(1f)) {
                                     onUpdateSetting("fontSize", "large")
                                 }
                             }
@@ -374,7 +349,7 @@ fun SettingsDialog(
                                         val json = onExportBackupJson()
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         clipboard.setPrimaryClip(ClipData.newPlainText("TumbaNotes_Backup", json))
-                                        Toast.makeText(context, "Backup copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, strings.backupCopied, Toast.LENGTH_SHORT).show()
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.bgElevated, contentColor = colors.textPrimary),
                                     shape = RoundedCornerShape(8.dp),
@@ -393,7 +368,7 @@ fun SettingsDialog(
                                             putExtra(Intent.EXTRA_SUBJECT, "tumba-notes-backup.json")
                                             putExtra(Intent.EXTRA_TEXT, json)
                                         }
-                                        context.startActivity(Intent.createChooser(sendIntent, "Share Backup"))
+                                        context.startActivity(Intent.createChooser(sendIntent, strings.shareFile))
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.bgMain),
                                     shape = RoundedCornerShape(8.dp),
@@ -448,10 +423,10 @@ fun SettingsDialog(
                             if (showReplaceWarning) {
                                 AlertDialog(
                                     onDismissRequest = { showReplaceWarning = false },
-                                    title = { Text("Replace Entire Database?", color = colors.textPrimary) },
+                                    title = { Text(strings.replaceDatabase, color = colors.textPrimary) },
                                     text = {
                                         Text(
-                                            "Warning: Replace mode will permanently wipe all current notes, folders, tags, attachments, and settings before restoring the backup. Are you sure you want to proceed?",
+                                            strings.replaceDatabaseWarning,
                                             color = colors.textSecondary
                                         )
                                     },
@@ -467,7 +442,7 @@ fun SettingsDialog(
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = colors.danger, contentColor = Color.White)
                                         ) {
-                                            Text("Replace Everything")
+                                            Text(strings.replaceDatabase)
                                         }
                                     },
                                     dismissButton = {
@@ -750,38 +725,6 @@ private fun ThemeCard(key: String, title: String, isSelected: Boolean, modifier:
                 Icon(Icons.Default.Check, null, tint = colors.accent, modifier = Modifier.size(12.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun AccentChip(name: String, key: String, isSelected: Boolean, onClick: () -> Unit) {
-    val colors = LocalTumbaColors.current
-    val accentColor = remember(key) {
-        when (key.lowercase()) {
-            "titanium" -> Color(0xFF9AA0A6)
-            "platinum" -> Color(0xFFE5E5E7)
-            "gold" -> Color(0xFFD4AF37)
-            "ice" -> Color(0xFF93C5FD)
-            else -> Color(0xFFB7B9BE)
-        }
-    }
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) colors.bgElevated else colors.bgCard)
-            .border(if (isSelected) 1.dp else 0.8.dp, if (isSelected) colors.accent else colors.borderColor, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(9.dp)
-                .clip(CircleShape)
-                .background(accentColor)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(name, fontSize = 11.5.sp, color = colors.textPrimary)
     }
 }
 

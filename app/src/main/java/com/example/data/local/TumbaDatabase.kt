@@ -462,7 +462,7 @@ abstract class TumbaDatabase : RoomDatabase() {
                 FolderEntity("f-goals", "Goals", "f-personal", "#B7B9BE", "target", "Long-term milestones", now - 800000L),
                 FolderEntity("f-programming", "Programming", null, "#8E9096", "code", "Engineering notes and snippets", now - 750000L),
                 FolderEntity("f-webdev", "Web Development", "f-programming", "#B7B9BE", "globe", "Frontend, backend, offline apps", now - 700000L),
-                FolderEntity("f-projects", "Projects", "f-programming", "#B7B9BE", "layers", "Software project specs", now - 650000L),
+                FolderEntity("f-projects", "Проєкти", "f-programming", "#B7B9BE", "layers", "Специфікації програмних проєктів", now - 650000L),
                 FolderEntity("f-work", "Work", null, "#8E9096", "briefcase", "Professional tasks & meetings", now - 600000L)
             )
             database.folderDao().insertFolders(folders)
@@ -473,7 +473,7 @@ abstract class TumbaDatabase : RoomDatabase() {
                 TagEntity("t-productivity", "Productivity", "#92959B"),
                 TagEntity("t-engineering", "Engineering", "#8E9096"),
                 TagEntity("t-offline", "Offline", "#B7B9BE"),
-                TagEntity("t-checklist", "Checklist", "#92959B")
+                TagEntity("t-checklist", "Чекліст", "#92959B")
             )
             database.tagDao().insertTags(tags)
 

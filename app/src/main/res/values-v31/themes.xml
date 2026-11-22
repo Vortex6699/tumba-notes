@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/tumba_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/app_logo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/tumba_background</item>
+        <item name="android:colorAccent">@color/tumba_accent</item>
+        <item name="android:navigationBarColor">@color/tumba_background</item>
+        <item name="android:statusBarColor">@color/tumba_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -72,10 +72,10 @@ object TextFormatUtils {
             .trim()
     }
 
-    fun getReadingTime(words: Int): String {
-        if (words <= 0) return "0 min"
+    fun getReadingTime(words: Int, minuteLabel: String = "хв читання"): String {
+        if (words <= 0) return "0 $minuteLabel"
         val minutes = ceil(words / 200.0).toInt().coerceAtLeast(1)
-        return "$minutes min read"
+        return "$minutes $minuteLabel"
     }
 
     fun formatDate(timestamp: Long): String {

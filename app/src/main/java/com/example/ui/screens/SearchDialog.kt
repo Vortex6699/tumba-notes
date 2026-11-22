@@ -207,11 +207,11 @@ fun SearchDialog(
                     )
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = strings.clear, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
+                        Icon(Icons.Default.Close, contentDescription = strings.cancel, tint = colors.textSecondary)
                     }
                 }
 
@@ -406,6 +406,7 @@ fun SearchResultCard(
     colors: com.example.ui.theme.TumbaColors,
     onClick: () -> Unit
 ) {
+    val strings = LocalTumbaStrings.current
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = colors.cardBackground,
@@ -422,7 +423,7 @@ fun SearchResultCard(
             ) {
                 // Highlight query in title
                 Text(
-                    text = highlightSubstring(note.title.ifBlank { "Untitled Note" }, query, colors.accent),
+                    text = highlightSubstring(note.title.ifBlank { strings.untitledNote }, query, colors.accent),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary

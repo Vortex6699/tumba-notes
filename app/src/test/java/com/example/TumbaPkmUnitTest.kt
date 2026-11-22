@@ -52,6 +52,12 @@ class TumbaPkmUnitTest {
     }
 
     @Test
+    fun readingTimeUsesLocalizedMinuteLabel() {
+        assertEquals("1 хв читання", TextFormatUtils.getReadingTime(1))
+        assertEquals("1 min read", TextFormatUtils.getReadingTime(1, "min read"))
+    }
+
+    @Test
     fun testSimpleDiff() {
         val oldText = "Line 1\nLine 2\nLine 3"
         val newText = "Line 1\nLine 2 edited\nLine 3\nLine 4"

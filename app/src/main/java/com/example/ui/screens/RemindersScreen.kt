@@ -237,11 +237,7 @@ private fun ReminderCard(
             modifier = Modifier
                 .size(42.dp)
                 .clip(RoundedCornerShape(13.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(colors.accentWarm.copy(alpha = 0.26f), colors.accent.copy(alpha = 0.10f))
-                    )
-                ),
+                .background(colors.accent.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <!-- TUMBA NOTES 1.2.3 — Minimal Paper palette -->
+    <color name="tumba_background">#FF121212</color>
+    <color name="ic_launcher_background">#FF121212</color>
+    <color name="tumba_accent">#FFD6A56C</color>
+    <color name="tumba_text_primary">#FFE8E4DC</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

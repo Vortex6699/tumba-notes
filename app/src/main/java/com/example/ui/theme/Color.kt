@@ -4,99 +4,102 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ---------------------------------------------------------------------------
-// TUMBA brand identity
+// TUMBA NOTES 1.2.3 — Minimal Paper
 //
-// The app stays on a restrained graphite base, but every interactive highlight
-// uses the brand gradient (violet -> aqua) with a warm amber companion for
-// reminders. This is what makes the product recognisable instead of "another
-// grey notes app".
+// Two complete palettes only. Every legacy colour name is kept as an alias so
+// older screens and saved settings keep compiling, but they now resolve to the
+// graphite/amber system instead of the retired violet/aqua branding.
 // ---------------------------------------------------------------------------
 
-val TumbaViolet = Color(0xFF7B6CFF)
-val TumbaVioletDeep = Color(0xFF5B4BE0)
-val TumbaAqua = Color(0xFF3DD9C8)
-val TumbaAquaDeep = Color(0xFF11A99B)
-val TumbaAmber = Color(0xFFFFB35C)
-val TumbaAmberDeep = Color(0xFFE08824)
-val TumbaRose = Color(0xFFFF5F7E)
-val TumbaMint = Color(0xFF5EE6A8)
+// Dark — graphite & amber
+val DarkBg = Color(0xFF121212)
+val DarkSurface = Color(0xFF1A1A1A)
+val DarkSurfaceAlt = Color(0xFF292929)
+val DarkAccent = Color(0xFFD6A56C)
+val DarkTextPrimary = Color(0xFFE8E4DC)
+val DarkTextSecondary = Color(0xFFA1A1AA)
 
-// Obsidian (Dark) Palette
-val ObsidianBg = Color(0xFF0B0C10)
-val ObsidianSurface = Color(0xFF101218)
-val ObsidianCard = Color(0xFF16181F)
-val ObsidianElevated = Color(0xFF1E2129)
-val ObsidianHover = Color(0xFF262A34)
-val ObsidianBorder = Color(0xFF2C3140)
-val ObsidianTextPrimary = Color(0xFFF4F4F7)
-val ObsidianTextSecondary = Color(0xFF9BA1AF)
-val ObsidianTextMuted = Color(0xFF6A7181)
+// Light — warm paper
+val LightBg = Color(0xFFF5F1E8)
+val LightSurface = Color(0xFFEAE5DA)
+val LightSurfaceAlt = Color(0xFFD4CBBE)
+val LightAccent = Color(0xFF88745E)
+val LightTextPrimary = Color(0xFF25231F)
+val LightTextSecondary = Color(0xFF81796F)
 
-// Slate (Dim) Palette
-val SlateBg = Color(0xFF14161C)
-val SlateSurface = Color(0xFF181B22)
-val SlateCard = Color(0xFF1E222B)
-val SlateElevated = Color(0xFF262B36)
-val SlateBorder = Color(0xFF39404F)
-val SlateTextPrimary = Color(0xFFEFF1F5)
-val SlateTextSecondary = Color(0xFFA3A9B7)
+// Muted status colours that still belong to the same earth-tone family.
+val TumbaDangerDark = Color(0xFFC97C6B)
+val TumbaDangerLight = Color(0xFFA4584A)
+val TumbaSuccessDark = Color(0xFF8FA98F)
+val TumbaSuccessLight = Color(0xFF5F7358)
 
-// Paper (Light) Palette
-val PaperBg = Color(0xFFF5F6FA)
-val PaperSurface = Color(0xFFFFFFFF)
-val PaperCard = Color(0xFFFFFFFF)
-val PaperElevated = Color(0xFFEEF0F6)
-val PaperHover = Color(0xFFE4E8F1)
-val PaperBorder = Color(0xFFDCE0EA)
-val PaperTextPrimary = Color(0xFF12141A)
-val PaperTextSecondary = Color(0xFF4E5462)
-val PaperTextMuted = Color(0xFF7C8394)
+// ---------------------------------------------------------------------------
+// Compatibility aliases. Nothing below introduces a second hue family.
+// ---------------------------------------------------------------------------
 
-// Legacy accent names kept so existing settings/backups keep working.
-// Each one now maps onto a rich brand hue instead of another shade of grey.
-val AccentSilver = TumbaViolet
-val AccentTitanium = Color(0xFF8B98FF)
-val AccentPlatinum = Color(0xFFC9C3FF)
-val AccentGold = TumbaAmber
-val AccentIce = TumbaAqua
+val TumbaViolet = DarkAccent
+val TumbaVioletDeep = LightAccent
+val TumbaAqua = DarkAccent
+val TumbaAquaDeep = LightAccent
+val TumbaAmber = DarkAccent
+val TumbaAmberDeep = LightAccent
+val TumbaRose = TumbaDangerDark
+val TumbaMint = TumbaSuccessDark
 
-// Light variants (strong contrast on paper backgrounds)
-val LightAccentCharcoal = TumbaVioletDeep
-val LightAccentTitanium = Color(0xFF4640C9)
-val LightAccentPlatinum = Color(0xFF6A5AE0)
-val LightAccentGold = TumbaAmberDeep
-val LightAccentIce = TumbaAquaDeep
+// Obsidian (dark) aliases
+val ObsidianBg = DarkBg
+val ObsidianSurface = DarkSurface
+val ObsidianCard = DarkSurface
+val ObsidianElevated = DarkSurfaceAlt
+val ObsidianHover = DarkSurfaceAlt
+val ObsidianBorder = DarkSurfaceAlt
+val ObsidianTextPrimary = DarkTextPrimary
+val ObsidianTextSecondary = DarkTextSecondary
+val ObsidianTextMuted = DarkTextSecondary
 
-// Status & Special
-val GraphiteRed = TumbaRose
-val GraphiteRedBg = Color(0x22FF5F7E)
-val GraphiteGreen = TumbaMint
-val GraphiteAmber = TumbaAmber
+// Slate (legacy "dim" theme) aliases — the dim theme now folds into dark.
+val SlateBg = DarkBg
+val SlateSurface = DarkSurface
+val SlateCard = DarkSurface
+val SlateElevated = DarkSurfaceAlt
+val SlateBorder = DarkSurfaceAlt
+val SlateTextPrimary = DarkTextPrimary
+val SlateTextSecondary = DarkTextSecondary
 
-/** Signature vertical/diagonal brand gradient used by primary buttons and highlights. */
-fun brandGradient(accent: Color = TumbaViolet, secondary: Color = TumbaAqua): Brush =
+// Paper (light) aliases
+val PaperBg = LightBg
+val PaperSurface = LightSurface
+val PaperCard = LightSurface
+val PaperElevated = LightSurfaceAlt
+val PaperHover = LightSurfaceAlt
+val PaperBorder = LightSurfaceAlt
+val PaperTextPrimary = LightTextPrimary
+val PaperTextSecondary = LightTextSecondary
+val PaperTextMuted = LightTextSecondary
+
+// Legacy accent-name aliases. They intentionally resolve to the one brand hue.
+val AccentSilver = DarkAccent
+val AccentTitanium = DarkAccent
+val AccentPlatinum = DarkAccent
+val AccentGold = DarkAccent
+val AccentIce = DarkAccent
+val LightAccentCharcoal = LightAccent
+val LightAccentTitanium = LightAccent
+val LightAccentPlatinum = LightAccent
+val LightAccentGold = LightAccent
+val LightAccentIce = LightAccent
+
+// Legacy helpers now return flat colour brushes. No gradients in the UI.
+val GraphiteRed = TumbaDangerDark
+val GraphiteRedBg = Color(0x33C97C6B)
+val GraphiteGreen = TumbaSuccessDark
+val GraphiteAmber = DarkAccent
+
+fun brandGradient(accent: Color = DarkAccent, secondary: Color = DarkAccent): Brush =
     Brush.linearGradient(listOf(accent, secondary))
 
-/** Soft ambient gradient that gives headers and heroes depth without noise. */
-fun heroGradient(accent: Color = TumbaViolet, isLight: Boolean = false): Brush =
-    if (isLight) {
-        Brush.linearGradient(
-            listOf(
-                accent.copy(alpha = 0.16f),
-                TumbaAqua.copy(alpha = 0.08f),
-                Color.Transparent
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                accent.copy(alpha = 0.28f),
-                TumbaAqua.copy(alpha = 0.10f),
-                Color.Transparent
-            )
-        )
-    }
+fun heroGradient(accent: Color = DarkAccent, isLight: Boolean = false): Brush =
+    Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
 
-/** Gradient used for the little accent bar on note cards. */
 fun noteAccentGradient(accent: Color, secondary: Color): Brush =
-    Brush.verticalGradient(listOf(accent, secondary))
+    Brush.verticalGradient(listOf(accent, accent))

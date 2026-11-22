@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +39,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Restore
@@ -88,6 +86,8 @@ import com.example.data.model.Tag
 import com.example.data.model.ViewSection
 import com.example.ui.theme.LocalTumbaColors
 import com.example.ui.theme.LocalTumbaStrings
+import com.example.ui.theme.TumbaSans
+import com.example.ui.theme.TumbaSerif
 import com.example.utils.TextFormatUtils
 import java.io.File
 
@@ -167,8 +167,6 @@ fun NoteListScreen(
         when {
             selectedFolder != null -> selectedFolder.name to (selectedFolder.description.ifBlank { strings.folders })
             selectedTag != null -> "#${selectedTag.name}" to strings.tags
-            currentSection == ViewSection.FAVORITES -> strings.favorites to strings.metricStarred
-            currentSection == ViewSection.RECENT -> strings.recentNotes to strings.metricActive
             currentSection == ViewSection.ARCHIVE -> strings.archive to strings.metricPreserved
             currentSection == ViewSection.TRASH -> strings.trash to strings.metricInBin
             else -> strings.allNotes to "$activeNoteCount ${strings.notesCountSuffix}"
@@ -176,7 +174,6 @@ fun NoteListScreen(
     }
 
     // Base filtering
-    val oneWeekAgo = remember { System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 }
     val baseFilteredNotes = remember(notes, currentSection, selectedFolder, selectedTag, noteTagsMap) {
         notes.filter { note ->
             when {
@@ -186,8 +183,6 @@ fun NoteListScreen(
                 note.isArchived -> false
                 selectedFolder != null -> note.folderId == selectedFolder.id
                 selectedTag != null -> (noteTagsMap[note.id] ?: emptyList()).contains(selectedTag.id)
-                currentSection == ViewSection.FAVORITES -> note.isFavorite
-                currentSection == ViewSection.RECENT -> note.updatedAt >= oneWeekAgo
                 else -> true
             }
         }
@@ -284,21 +279,6 @@ fun NoteListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Grid / List View Toggle
-                    IconButton(
-                        onClick = onToggleGridView,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("toggle_grid_view_button")
-                    ) {
-                        Icon(
-                            imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                            contentDescription = if (isGridView) strings.listView else strings.gridView,
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
                     // User Avatar Button
                     Box(
                         modifier = Modifier
@@ -560,106 +540,14 @@ fun NoteListScreen(
                         }
                     }
                 }
-            } else if (isGridView) {
-                // 2-Column Staggered Grid (Google Keep Style)
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalItemSpacing = 8.dp
-                ) {
-                    if (pinnedNotes.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PushPin,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = strings.pinned,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = colors.textMuted,
-                                    letterSpacing = 1.sp
-                                )
-                            }
-                        }
-                        items(pinnedNotes, key = { it.id }) { note ->
-                            NoteCard(
-                                note = note,
-                                isCompactMode = isCompactMode,
-                                isTrashSection = isTrashSection,
-                                folder = note.folderId?.let { folderMap[it] },
-                                tags = (noteTagsMap[note.id] ?: emptyList()).mapNotNull { tagMap[it] },
-                                onSelectNote = { onSelectNote(note.id) },
-                                onToggleFavorite = { onToggleFavorite(note.id) },
-                                onTogglePin = { onTogglePin(note.id) },
-                                onSelectColor = { c -> onUpdateNoteColor(note.id, c) },
-                                onOpenMoveFolder = { noteToMoveFolder = note },
-                                onDuplicateNote = { onDuplicateNote(note) },
-                                onArchiveNote = { onArchiveNote(note.id) },
-                                onUnarchiveNote = { onUnarchiveNote(note.id) },
-                                onTrashNote = { onTrashNote(note.id) },
-                                onRestoreNote = { onRestoreNote(note.id) },
-                                onPermanentDeleteNote = { onPermanentDeleteNote(note) }
-                            )
-                        }
-                    }
-
-                    if (regularNotes.isNotEmpty()) {
-                        if (pinnedNotes.isNotEmpty()) {
-                            item(span = StaggeredGridItemSpan.FullLine) {
-                                Text(
-                                    text = strings.allNotesUpper,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = colors.textMuted,
-                                    letterSpacing = 1.sp,
-                                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
-                                )
-                            }
-                        }
-                        items(regularNotes, key = { it.id }) { note ->
-                            NoteCard(
-                                note = note,
-                                isCompactMode = isCompactMode,
-                                isTrashSection = isTrashSection,
-                                folder = note.folderId?.let { folderMap[it] },
-                                tags = (noteTagsMap[note.id] ?: emptyList()).mapNotNull { tagMap[it] },
-                                onSelectNote = { onSelectNote(note.id) },
-                                onToggleFavorite = { onToggleFavorite(note.id) },
-                                onTogglePin = { onTogglePin(note.id) },
-                                onSelectColor = { c -> onUpdateNoteColor(note.id, c) },
-                                onOpenMoveFolder = { noteToMoveFolder = note },
-                                onDuplicateNote = { onDuplicateNote(note) },
-                                onArchiveNote = { onArchiveNote(note.id) },
-                                onUnarchiveNote = { onUnarchiveNote(note.id) },
-                                onTrashNote = { onTrashNote(note.id) },
-                                onRestoreNote = { onRestoreNote(note.id) },
-                                onPermanentDeleteNote = { onPermanentDeleteNote(note) }
-                            )
-                        }
-                    }
-                }
             } else {
                 // 1-Column List View
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 10.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 90.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     if (pinnedNotes.isNotEmpty()) {
                         item {
@@ -745,22 +633,16 @@ fun NoteListScreen(
             }
         }
 
-        // Floating Action Button (New Note) with the brand gradient
+        // Flat, single-tone action button
         if (!isTrashSection) {
-            val fabShape = RoundedCornerShape(20.dp)
+            val fabShape = RoundedCornerShape(18.dp)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(20.dp)
-                    .shadow(
-                        elevation = 18.dp,
-                        shape = fabShape,
-                        ambientColor = colors.accent.copy(alpha = 0.6f),
-                        spotColor = colors.accent.copy(alpha = 0.7f)
-                    )
-                    .size(58.dp)
+                    .padding(22.dp)
+                    .size(56.dp)
                     .clip(fabShape)
-                    .background(colors.brandBrush)
+                    .background(colors.accent)
                     .clickable(onClick = onNewNote)
                     .testTag("notes_fab_new_note"),
                 contentAlignment = Alignment.Center
@@ -768,8 +650,8 @@ fun NoteListScreen(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = strings.newNote,
-                    tint = if (colors.isLight) Color.White else colors.bgMain,
-                    modifier = Modifier.size(27.dp)
+                    tint = colors.bgMain,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -812,342 +694,254 @@ private fun NoteCard(
 ) {
     val colors = LocalTumbaColors.current
     val strings = LocalTumbaStrings.current
-    val isLight = colors.isLight
 
     var showMenu by remember { mutableStateOf(false) }
-    var showColorMenu by remember { mutableStateOf(false) }
 
-    val noteBgColor = remember(note.color, isLight) {
-        NoteColorHelper.getEffectiveNoteBg(note.color, isLight, colors.bgCard)
+    val preview = remember(note.content) {
+        TextFormatUtils.toPreviewText(note.content, if (isCompactMode) 1 else 2)
     }
-    val cardTextColor = remember(noteBgColor) {
-        NoteColorHelper.getTextColorForBackground(noteBgColor)
-    }
-    val cardSecondaryTextColor = remember(noteBgColor) {
-        NoteColorHelper.getSecondaryTextColorForBackground(noteBgColor)
-    }
-
-    // A saturated tint derived from the note colour gives every card its own identity.
-    val cardAccent = remember(note.color, isLight) {
-        val raw = runCatching { Color(android.graphics.Color.parseColor(note.color)) }.getOrNull()
-        if (raw == null || note.color.equals("#202124", true) || note.color.equals("#FFFFFF", true)) {
+    val dotColor = remember(note.color) {
+        val parsed = runCatching { Color(android.graphics.Color.parseColor(note.color)) }.getOrNull()
+        if (parsed == null || note.color.equals("#202124", true) || note.color.equals("#FFFFFF", true)) {
             colors.accent
         } else {
-            raw
+            parsed
         }
     }
-    val cardShape = RoundedCornerShape(18.dp)
+    val reminderArmed = (note.reminderAt ?: 0L) > System.currentTimeMillis()
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 9.dp,
-                shape = cardShape,
-                ambientColor = cardAccent.copy(alpha = 0.32f),
-                spotColor = cardAccent.copy(alpha = 0.28f)
-            )
-            .clip(cardShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        cardAccent.copy(alpha = if (isLight) 0.10f else 0.16f),
-                        noteBgColor,
-                        noteBgColor
-                    )
-                )
-            )
-            .border(0.7.dp, colors.borderColor.copy(alpha = 0.75f), cardShape)
             .clickable(onClick = onSelectNote)
-            .padding(12.dp)
+            .padding(start = 12.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.Top
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(46.dp)
+                .padding(top = 8.dp, end = 12.dp)
+                .size(7.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(cardAccent.copy(alpha = 0.22f), Color.Transparent)
-                    )
-                )
+                .background(dotColor)
         )
-        Column {
-            // Header Row: Pin, Star, Title, Options
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (note.isPinned) {
-                        Icon(
-                            imageVector = Icons.Default.PushPin,
-                            contentDescription = "Pinned",
-                            tint = colors.accent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (note.isPinned) {
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier
+                            .size(11.dp)
+                            .padding(end = 4.dp)
+                    )
+                }
+                Text(
+                    text = note.title.ifBlank { strings.untitledNote },
+                    fontFamily = TumbaSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                    lineHeight = 21.sp,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (preview.isNotBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = preview,
+                    fontFamily = TumbaSans,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = colors.textSecondary,
+                    maxLines = if (isCompactMode) 1 else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (reminderArmed) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsNone,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Text(
+                    text = TextFormatUtils.formatDate(note.updatedAt),
+                    fontFamily = TumbaSans,
+                    fontSize = 10.5.sp,
+                    color = colors.textMuted
+                )
+                if (folder != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = note.title.ifBlank { strings.untitledNote },
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cardTextColor,
+                        text = "·",
+                        fontFamily = TumbaSans,
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = folder.name,
+                        fontFamily = TumbaSans,
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (note.reminderAt != null && note.reminderAt!! > System.currentTimeMillis()) {
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = null,
-                            tint = colors.accentWarm,
-                            modifier = Modifier.size(11.dp)
-                        )
-                    }
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!isTrashSection) {
-                        IconButton(
-                            onClick = onToggleFavorite,
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (note.isFavorite) Icons.Filled.Star else Icons.Outlined.Star,
-                                contentDescription = "Favorite",
-                                tint = if (note.isFavorite) colors.accent else cardSecondaryTextColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Options",
-                                tint = cardSecondaryTextColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            modifier = Modifier.background(colors.bgElevated)
-                        ) {
-                            if (!isTrashSection) {
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Palette, null, tint = colors.accent, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.noteColor, fontSize = 12.sp, color = colors.textPrimary) },
-                                    onClick = {
-                                        showMenu = false
-                                        showColorMenu = true
-                                    }
-                                )
-
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.AutoMirrored.Filled.DriveFileMove, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.moveToFolder, fontSize = 12.sp, color = colors.textPrimary) },
-                                    onClick = {
-                                        showMenu = false
-                                        onOpenMoveFolder()
-                                    }
-                                )
-
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.PushPin, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(if (note.isPinned) strings.unpin else strings.pinToTop, fontSize = 12.sp, color = colors.textPrimary) },
-                                    onClick = { onTogglePin(); showMenu = false }
-                                )
-
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.ContentCopy, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.duplicate, fontSize = 12.sp, color = colors.textPrimary) },
-                                    onClick = { onDuplicateNote(); showMenu = false }
-                                )
-
-                                if (note.isArchived) {
-                                    DropdownMenuItem(
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Restore, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                        },
-                                        text = { Text(strings.unarchive, fontSize = 12.sp, color = colors.textPrimary) },
-                                        onClick = { onUnarchiveNote(); showMenu = false }
-                                    )
-                                } else {
-                                    DropdownMenuItem(
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Archive, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                        },
-                                        text = { Text(strings.archiveNote, fontSize = 12.sp, color = colors.textPrimary) },
-                                        onClick = { onArchiveNote(); showMenu = false }
-                                    )
-                                }
-
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Delete, null, tint = colors.danger, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.moveToTrash, fontSize = 12.sp, color = colors.danger) },
-                                    onClick = { onTrashNote(); showMenu = false }
-                                )
-                            } else {
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Restore, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.restoreNote, fontSize = 12.sp, color = colors.textPrimary) },
-                                    onClick = { onRestoreNote(); showMenu = false }
-                                )
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.DeleteForever, null, tint = colors.danger, modifier = Modifier.size(16.dp))
-                                    },
-                                    text = { Text(strings.deleteForever, fontSize = 12.sp, color = colors.danger) },
-                                    onClick = { onPermanentDeleteNote(); showMenu = false }
-                                )
-                            }
-                        }
-
-                        // Inline Color Selection Dropdown
-                        DropdownMenu(
-                            expanded = showColorMenu,
-                            onDismissRequest = { showColorMenu = false },
-                            modifier = Modifier.background(colors.bgElevated)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                NoteColorHelper.getPalette(isLight).forEach { hex ->
-                                    val c = Color(android.graphics.Color.parseColor(hex))
-                                    val isCurrent = note.color.equals(hex, ignoreCase = true) ||
-                                            (isLight && note.color.equals("#202124", ignoreCase = true) && hex.equals("#FFFFFF", ignoreCase = true))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(c)
-                                            .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) colors.accent else colors.borderColor, CircleShape)
-                                            .clickable {
-                                                onSelectColor(hex)
-                                                showColorMenu = false
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isCurrent) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = NoteColorHelper.getTextColorForBackground(c),
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Snippet content
-            if (!isCompactMode) {
-                val snippet = remember(note.content) { TextFormatUtils.toPreviewText(note.content) }
-                if (snippet.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                tags.firstOrNull()?.let { tag ->
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = snippet,
-                        fontSize = 11.5.sp,
-                        color = cardSecondaryTextColor,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp
+                        text = "·",
+                        fontFamily = TumbaSans,
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "#${tag.name}",
+                        fontFamily = TumbaSans,
+                        fontSize = 10.5.sp,
+                        color = colors.textMuted,
+                        maxLines = 1
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Footer info: Date, Folder Badge, Tags
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Box {
+            IconButton(
+                onClick = { showMenu = true },
+                modifier = Modifier
+                    .size(34.dp)
+                    .testTag("note_menu_${note.id}")
             ) {
-                Text(
-                    text = TextFormatUtils.formatDate(note.updatedAt),
-                    fontSize = 10.sp,
-                    color = colors.textMuted
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "Options",
+                    tint = colors.textMuted,
+                    modifier = Modifier.size(17.dp)
                 )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (folder != null) {
-                        val fColor = runCatching { Color(android.graphics.Color.parseColor(folder.color)) }
-                            .getOrDefault(colors.accent)
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(colors.bgElevated.copy(alpha = 0.8f))
-                                .padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = fColor,
-                                modifier = Modifier.size(10.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = folder.name,
-                                fontSize = 9.5.sp,
-                                color = colors.textSecondary,
-                                maxLines = 1
-                            )
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                modifier = Modifier.background(colors.bgElevated)
+            ) {
+                if (isTrashSection) {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Restore, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp)) },
+                        text = { Text(strings.restoreNote, fontFamily = TumbaSans, fontSize = 12.5.sp, color = colors.textPrimary) },
+                        onClick = {
+                            onRestoreNote()
+                            showMenu = false
                         }
-                    }
-
-                    tags.take(1).forEach { tag ->
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(colors.bgElevated.copy(alpha = 0.8f))
-                                .padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "#${tag.name}",
-                                fontSize = 9.5.sp,
-                                color = colors.textSecondary
-                            )
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = colors.danger, modifier = Modifier.size(16.dp)) },
+                        text = { Text(strings.deleteForever, fontFamily = TumbaSans, fontSize = 12.5.sp, color = colors.danger) },
+                        onClick = {
+                            onPermanentDeleteNote()
+                            showMenu = false
                         }
-                    }
+                    )
+                } else {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.PushPin, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp)) },
+                        text = {
+                            Text(
+                                if (note.isPinned) strings.unpin else strings.pinToTop,
+                                fontFamily = TumbaSans,
+                                fontSize = 12.5.sp,
+                                color = colors.textPrimary
+                            )
+                        },
+                        onClick = {
+                            onTogglePin()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp)) },
+                        text = { Text(strings.moveToFolder, fontFamily = TumbaSans, fontSize = 12.5.sp, color = colors.textPrimary) },
+                        onClick = {
+                            onOpenMoveFolder()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp)) },
+                        text = { Text(strings.duplicate, fontFamily = TumbaSans, fontSize = 12.5.sp, color = colors.textPrimary) },
+                        onClick = {
+                            onDuplicateNote()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Archive, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp)) },
+                        text = {
+                            Text(
+                                if (note.isArchived) strings.unarchive else strings.archiveNote,
+                                fontFamily = TumbaSans,
+                                fontSize = 12.5.sp,
+                                color = colors.textPrimary
+                            )
+                        },
+                        onClick = {
+                            if (note.isArchived) onUnarchiveNote() else onArchiveNote()
+                            showMenu = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.danger, modifier = Modifier.size(16.dp)) },
+                        text = { Text(strings.moveToTrash, fontFamily = TumbaSans, fontSize = 12.5.sp, color = colors.danger) },
+                        onClick = {
+                            onTrashNote()
+                            showMenu = false
+                        }
+                    )
                 }
+
+                // Note colour: a single quiet row of dots replaces the old palette dialog.
+                val palette = NoteColorHelper.getPalette(colors.isLight)
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            palette.take(6).forEach { hex ->
+                                val selected = note.color.equals(hex, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(colors.bgElevated))
+                                        .border(
+                                            width = if (selected) 2.dp else 0.8.dp,
+                                            color = if (selected) colors.accent else colors.borderColor,
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            onSelectColor(hex)
+                                            showMenu = false
+                                        }
+                                )
+                            }
+                        }
+                    },
+                    onClick = {}
+                )
             }
         }
     }
 }
-

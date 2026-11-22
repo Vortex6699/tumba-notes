@@ -47,11 +47,6 @@ data class TagModalState(
     val tagToEdit: Tag? = null
 )
 
-data class TemplateModalState(
-    val isOpen: Boolean = false,
-    val templateToEdit: NoteTemplate? = null
-)
-
 data class ConfirmModalState(
     val isOpen: Boolean = false,
     val title: String = "",
@@ -133,9 +128,6 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     private val _tagModalState = MutableStateFlow(TagModalState())
     val tagModalState: StateFlow<TagModalState> = _tagModalState.asStateFlow()
 
-    private val _templateModalState = MutableStateFlow(TemplateModalState())
-    val templateModalState: StateFlow<TemplateModalState> = _templateModalState.asStateFlow()
-
     private val _confirmModalState = MutableStateFlow(ConfirmModalState())
     val confirmModalState: StateFlow<ConfirmModalState> = _confirmModalState.asStateFlow()
 
@@ -171,10 +163,6 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
         _mobileViewMode.value = when (section) {
             ViewSection.HOME -> "home"
             ViewSection.FOLDERS -> "folders"
-            ViewSection.CALENDAR -> "calendar"
-            ViewSection.GRAPH -> "graph"
-            ViewSection.TEMPLATES -> "templates"
-            ViewSection.ANALYTICS -> "analytics"
             ViewSection.REMINDERS -> "reminders"
             else -> "list"
         }
@@ -211,10 +199,6 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
         _mobileViewMode.value = when (_currentSection.value) {
             ViewSection.HOME -> "home"
             ViewSection.FOLDERS -> "folders"
-            ViewSection.CALENDAR -> "calendar"
-            ViewSection.GRAPH -> "graph"
-            ViewSection.TEMPLATES -> "templates"
-            ViewSection.ANALYTICS -> "analytics"
             ViewSection.REMINDERS -> "reminders"
             else -> "list"
         }
@@ -267,29 +251,7 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun createNewNote(folderId: String? = _selectedFolderId.value) {
         viewModelScope.launch {
-            val defaultTplId = settings.value.defaultTemplateId
-            val tpl = if (defaultTplId != null) templates.value.find { it.id == defaultTplId } else null
-            val note = if (tpl != null) {
-                repository.createNoteFromTemplate(tpl, folderId = folderId)
-            } else {
-                repository.createNote(folderId = folderId, tagId = _selectedTagId.value)
-            }
-            _activeNoteId.value = note.id
-            _mobileViewMode.value = "editor"
-        }
-    }
-
-    fun createNoteFromTemplate(template: NoteTemplate) {
-        viewModelScope.launch {
-            val note = repository.createNoteFromTemplate(template, folderId = _selectedFolderId.value)
-            _activeNoteId.value = note.id
-            _mobileViewMode.value = "editor"
-        }
-    }
-
-    fun openDailyJournal(dateKey: String) {
-        viewModelScope.launch {
-            val note = repository.getOrCreateJournalNote(dateKey)
+            val note = repository.createNote(folderId = folderId, tagId = _selectedTagId.value)
             _activeNoteId.value = note.id
             _mobileViewMode.value = "editor"
         }
@@ -564,44 +526,6 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         )
-    }
-
-    // Templates
-    fun openTemplateModal(templateToEdit: NoteTemplate? = null) {
-        _templateModalState.value = TemplateModalState(isOpen = true, templateToEdit = templateToEdit)
-    }
-
-    fun closeTemplateModal() {
-        _templateModalState.value = TemplateModalState(isOpen = false)
-    }
-
-    fun saveTemplate(template: NoteTemplate) {
-        viewModelScope.launch {
-            repository.saveTemplate(template)
-            closeTemplateModal()
-        }
-    }
-
-    fun deleteTemplate(template: NoteTemplate) {
-        if (template.isBuiltIn) return
-        _confirmModalState.value = ConfirmModalState(
-            isOpen = true,
-            title = "Delete Template?",
-            message = "Delete template \"${template.title}\"?",
-            confirmLabel = "Delete",
-            isDestructive = true,
-            onConfirm = {
-                viewModelScope.launch {
-                    repository.deleteTemplate(template.id)
-                }
-            }
-        )
-    }
-
-    fun setDefaultTemplate(templateId: String) {
-        viewModelScope.launch {
-            repository.setDefaultTemplate(templateId)
-        }
     }
 
     // Settings

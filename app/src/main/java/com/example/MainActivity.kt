@@ -37,13 +37,10 @@ import com.example.data.model.Note
 import com.example.data.model.Tag
 import com.example.data.model.ViewSection
 import com.example.ui.components.TumbaNavigationDrawer
-import com.example.ui.screens.AnalyticsScreen
-import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ConfirmDialog
 import com.example.ui.screens.FolderDialog
 import com.example.ui.screens.FoldersScreen
 import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.KnowledgeGraphScreen
 import com.example.ui.screens.NoteEditorScreen
 import com.example.ui.screens.NoteListScreen
 import com.example.ui.screens.ProfileDialog
@@ -52,8 +49,6 @@ import com.example.ui.screens.RemindersScreen
 import com.example.ui.screens.SearchDialog
 import com.example.ui.screens.SettingsDialog
 import com.example.ui.screens.TagDialog
-import com.example.ui.screens.TemplateDialog
-import com.example.ui.screens.TemplatesScreen
 import com.example.ui.theme.TumbaTheme
 import com.example.ui.viewmodel.TumbaViewModel
 import com.example.utils.TextFormatUtils
@@ -123,9 +118,7 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val noteTagsMap by viewModel.noteTagsMap.collectAsStateWithLifecycle()
     val links by viewModel.links.collectAsStateWithLifecycle()
-    val templates by viewModel.templates.collectAsStateWithLifecycle()
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
-    val journalEntries by viewModel.journalEntries.collectAsStateWithLifecycle()
     val revisions by viewModel.revisions.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -140,7 +133,6 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
     val isProfileOpen by viewModel.isProfileOpen.collectAsStateWithLifecycle()
     val folderModalState by viewModel.folderModalState.collectAsStateWithLifecycle()
     val tagModalState by viewModel.tagModalState.collectAsStateWithLifecycle()
-    val templateModalState by viewModel.templateModalState.collectAsStateWithLifecycle()
     val confirmModalState by viewModel.confirmModalState.collectAsStateWithLifecycle()
     val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
 
@@ -207,24 +199,12 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
         drawerContent = {
             TumbaNavigationDrawer(
                 currentSection = currentSection,
-                selectedFolderId = selectedFolderId,
-                selectedTagId = selectedTagId,
                 notes = notes,
                 folders = folders,
-                tags = tags,
-                noteTagsMap = noteTagsMap,
                 onSelectSection = { section ->
                     viewModel.selectSection(section)
                 },
-                onSelectFolder = { fId ->
-                    viewModel.selectFolder(fId)
-                },
-                onSelectTag = { tId ->
-                    viewModel.selectTag(tId)
-                },
                 onNewNote = { viewModel.createNewNote() },
-                onNewFolder = { viewModel.openFolderModal(parentFolderId = null) },
-                onNewTag = { viewModel.openTagModal() },
                 onOpenSearch = { viewModel.openSearch() },
                 onOpenSettings = { viewModel.openSettings() },
                 onCloseDrawer = {
@@ -271,64 +251,6 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
                                 !it.inTrash && (it.reminderAt ?: 0L) > System.currentTimeMillis()
                             },
                             onOpenReminders = { viewModel.selectSection(ViewSection.REMINDERS) }
-                        )
-                    }
-
-                    "calendar" -> {
-                        CalendarScreen(
-                            notes = notes,
-                            journalEntries = journalEntries,
-                            onSelectNote = { nId -> viewModel.selectNote(nId) },
-                            onOpenDailyJournal = { dateKey -> viewModel.openDailyJournal(dateKey) },
-                            onCreateNoteForDate = { dateKey ->
-                                viewModel.createNewNote()
-                            },
-                            onOpenDrawer = {
-                                scope.launch { drawerState.open() }
-                            }
-                        )
-                    }
-
-                    "graph" -> {
-                        KnowledgeGraphScreen(
-                            notes = notes,
-                            links = links,
-                            folders = folders,
-                            tags = tags,
-                            noteTagsMap = noteTagsMap,
-                            onSelectNote = { nId -> viewModel.selectNote(nId) },
-                            onOpenDrawer = {
-                                scope.launch { drawerState.open() }
-                            }
-                        )
-                    }
-
-                    "templates" -> {
-                        TemplatesScreen(
-                            templates = templates,
-                            defaultTemplateId = settings.defaultTemplateId,
-                            onCreateNoteFromTemplate = { tpl -> viewModel.createNoteFromTemplate(tpl) },
-                            onNewTemplate = { viewModel.openTemplateModal() },
-                            onEditTemplate = { tpl -> viewModel.openTemplateModal(templateToEdit = tpl) },
-                            onDeleteTemplate = { tpl -> viewModel.deleteTemplate(tpl) },
-                            onSetDefaultTemplate = { tplId -> viewModel.setDefaultTemplate(tplId) },
-                            onOpenDrawer = {
-                                scope.launch { drawerState.open() }
-                            }
-                        )
-                    }
-
-                    "analytics" -> {
-                        AnalyticsScreen(
-                            notes = notes,
-                            folders = folders,
-                            tags = tags,
-                            links = links,
-                            attachments = attachments,
-                            noteTagsMap = noteTagsMap,
-                            onOpenDrawer = {
-                                scope.launch { drawerState.open() }
-                            }
                         )
                     }
 
@@ -567,14 +489,6 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
             viewModel.saveTag(tag)
         },
         onClose = { viewModel.closeTagModal() }
-    )
-
-    // Template Dialog
-    TemplateDialog(
-        isOpen = templateModalState.isOpen,
-        templateToEdit = templateModalState.templateToEdit,
-        onDismiss = { viewModel.closeTemplateModal() },
-        onSave = { tpl -> viewModel.saveTemplate(tpl) }
     )
 
     // Confirm Dialog
