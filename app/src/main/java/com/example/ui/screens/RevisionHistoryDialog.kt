@@ -1,4 +1,9 @@
 package com.example.ui.screens
+import com.example.ui.theme.local
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,7 +110,7 @@ fun RevisionHistoryDialog(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
+                        Icon(Icons.Default.Close, contentDescription = strings.back, tint = colors.textSecondary)
                     }
                 }
 
@@ -119,7 +124,7 @@ fun RevisionHistoryDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No recorded revisions yet for this note.",
+                            text = strings.local("У нотатки ще немає збережених версій.", "No saved revisions yet.", "Сохранённых версий пока нет."),
                             style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary)
                         )
                     }
@@ -139,7 +144,7 @@ fun RevisionHistoryDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { selectedRevision = rev },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.cardColors(
                                         containerColor = if (isSelected) colors.accent.copy(alpha = 0.2f) else colors.cardBackground
                                     ),
@@ -162,14 +167,14 @@ fun RevisionHistoryDialog(
                                             text = rev.revisionLabel,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 color = colors.textSecondary,
-                                                fontSize = 11.sp
+                                                fontSize = 13.sp
                                             )
                                         )
                                         Text(
                                             text = "${TextFormatUtils.getWordCount(rev.content)} words",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 color = colors.textSecondary.copy(alpha = 0.7f),
-                                                fontSize = 10.sp
+                                                fontSize = 13.sp
                                             )
                                         )
                                     }
@@ -184,7 +189,7 @@ fun RevisionHistoryDialog(
                             modifier = Modifier
                                 .weight(0.55f)
                                 .fillMaxHeight()
-                                .background(colors.cardBackground, RoundedCornerShape(8.dp))
+                                .background(colors.cardBackground, RoundedCornerShape(16.dp))
                                 .padding(10.dp)
                         ) {
                             val activeRev = selectedRevision
@@ -210,13 +215,13 @@ fun RevisionHistoryDialog(
                                             containerColor = colors.accent,
                                             contentColor = colors.background
                                         ),
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                         modifier = Modifier.height(28.dp)
                                     ) {
                                         Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text(strings.restoreRevision, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(strings.restoreRevision, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -230,13 +235,13 @@ fun RevisionHistoryDialog(
                                     items(diffLines) { diff ->
                                         val (bgColor, textColor, prefix) = when (diff.type) {
                                             TextFormatUtils.DiffType.ADDED -> Triple(
-                                                Color(0xFF1E3A24),
-                                                Color(0xFF81C784),
+                                                colors.bgElevated,
+                                                colors.textPrimary,
                                                 "+ "
                                             )
                                             TextFormatUtils.DiffType.REMOVED -> Triple(
-                                                Color(0xFF3E1F1F),
-                                                Color(0xFFE57373),
+                                                colors.bgMain,
+                                                colors.textSecondary,
                                                 "- "
                                             )
                                             TextFormatUtils.DiffType.SAME -> Triple(
@@ -255,8 +260,8 @@ fun RevisionHistoryDialog(
                                             Text(
                                                 text = "$prefix${diff.text}",
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.SansSerif,
+                                                    fontSize = 13.sp,
                                                     color = textColor
                                                 )
                                             )

@@ -5,9 +5,17 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.TumbaDatabase
+import com.example.data.repository.*
+import com.example.ui.theme.getStringsForLanguage
+import com.example.ui.theme.local
+import com.example.ui.theme.noteCount
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.example.data.model.AppSettings
 import com.example.data.model.Attachment
-import com.example.data.model.BackupData
 import com.example.data.model.Folder
 import com.example.data.model.JournalEntry
 import com.example.data.model.Note
@@ -33,8 +41,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.util.UUID
+
+sealed interface BackupState {
+    data object Idle : BackupState
+    data object Busy : BackupState
+    data class Preview(val plan: RestorePlan) : BackupState
+    data class Result(val message: String, val error: Boolean = false) : BackupState
+}
 
 data class FolderModalState(
     val isOpen: Boolean = false,
@@ -134,7 +148,16 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     private val _saveStatus = MutableStateFlow("saved") // saved, saving, unsaved, error
     val saveStatus: StateFlow<String> = _saveStatus.asStateFlow()
 
-    private var autosaveJob: Job? = null
+    private val strings get() = getStringsForLanguage(settings.value.language)
+    private val drafts = mutableMapOf<String, Note>()
+    private val delays = mutableMapOf<String, Job>()
+    private val draftLock = Mutex()
+    private val store = BackupStore(database, application)
+    private val _backup = MutableStateFlow<BackupState>(BackupState.Idle)
+    val backup = _backup.asStateFlow()
+    fun draft(note: Note) = drafts[note.id]?.let {
+        note.copy(title = it.title, content = it.content, folderId = it.folderId, color = it.color)
+    } ?: note
 
     // Active Note Revisions
     val activeNoteRevisions: StateFlow<List<NoteRevision>> = _activeNoteId.flatMapLatest { id ->
@@ -183,11 +206,14 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectNote(noteId: String) {
+        flushDrafts()
+        _isSearchOpen.value = false
         _activeNoteId.value = noteId
         _mobileViewMode.value = "editor"
     }
 
     fun openNoteByTitle(title: String) {
+        flushDrafts()
         viewModelScope.launch {
             val note = repository.findOrCreateNoteByTitle(title)
             _activeNoteId.value = note.id
@@ -196,6 +222,8 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateBackFromEditor() {
+        flushDrafts()
+        _activeNoteId.value = null
         _mobileViewMode.value = when (_currentSection.value) {
             ViewSection.HOME -> "home"
             ViewSection.FOLDERS -> "folders"
@@ -215,7 +243,7 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveAvatarFromUri(uri: Uri, nickname: String) {
         val context = getApplication<Application>()
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 val avatarFile = File(context.filesDir, "user_avatar.jpg")
                 context.contentResolver.openInputStream(uri)?.use { input ->
@@ -225,7 +253,7 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 repository.updateProfile(nickname, avatarFile.absolutePath)
             } catch (e: Exception) {
-                e.printStackTrace()
+                _saveStatus.value = "error"
             }
         }
     }
@@ -251,7 +279,8 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun createNewNote(folderId: String? = _selectedFolderId.value) {
         viewModelScope.launch {
-            val note = repository.createNote(folderId = folderId, tagId = _selectedTagId.value)
+            val note = repository.createNote(folderId = folderId, tagId = _selectedTagId.value,
+                initialTitle = "", isFavorite = _currentSection.value == ViewSection.FAVORITES)
             _activeNoteId.value = note.id
             _mobileViewMode.value = "editor"
         }
@@ -259,22 +288,41 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun debouncedSaveNote(note: Note, debounceMs: Long) {
         _saveStatus.value = "saving"
-        autosaveJob?.cancel()
-        autosaveJob = viewModelScope.launch {
+        drafts[note.id] = note
+        delays.remove(note.id)?.cancel()
+        delays[note.id] = viewModelScope.launch {
             delay(debounceMs)
-            try {
-                repository.saveNote(note, createRevision = false)
-                _saveStatus.value = "saved"
-            } catch (e: Exception) {
-                _saveStatus.value = "error"
-            }
+            delays.remove(note.id)
+            persistDraft(note.id)
         }
     }
+
+    private suspend fun persistDraft(id: String) = draftLock.withLock {
+        val note = drafts[id] ?: return@withLock
+        try {
+            repository.saveDraft(note)
+            if (drafts[id] === note) drafts.remove(id)
+            _saveStatus.value = if (drafts.isEmpty()) "saved" else "saving"
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            _saveStatus.value = "error"
+        }
+    }
+
+    private suspend fun drainDrafts() {
+        delays.values.forEach { it.cancel() }
+        delays.clear()
+        drafts.keys.toList().forEach { persistDraft(it) }
+    }
+
+    fun flushDrafts() { viewModelScope.launch { drainDrafts() } }
 
     fun restoreRevision(revision: NoteRevision) {
         val noteId = _activeNoteId.value ?: return
         viewModelScope.launch {
-            repository.restoreRevision(noteId, revision)
+            drainDrafts()
+            draftLock.withLock { repository.restoreRevision(noteId, revision) }
             _saveStatus.value = "saved"
         }
     }
@@ -300,6 +348,7 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun duplicateNote(note: Note) {
+        flushDrafts()
         viewModelScope.launch {
             val duplicated = repository.duplicateNote(note)
             _activeNoteId.value = duplicated.id
@@ -364,9 +413,10 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmPermanentDelete(note: Note) {
         _confirmModalState.value = ConfirmModalState(
             isOpen = true,
-            title = "Delete Forever?",
-            message = "Permanently delete \"${note.title.ifBlank { "Untitled Note" }}\"? This action cannot be reversed.",
-            confirmLabel = "Delete",
+            title = strings.deleteForever,
+            message = "«${note.title.ifBlank { strings.untitledNote }}»\n" + strings.local(
+                "Цю дію не можна скасувати.", "This cannot be undone.", "Это действие нельзя отменить."),
+            confirmLabel = strings.deleteForever,
             isDestructive = true,
             onConfirm = {
                 viewModelScope.launch {
@@ -383,9 +433,9 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
         if (notesInTrash.isEmpty()) return
         _confirmModalState.value = ConfirmModalState(
             isOpen = true,
-            title = "Empty Trash?",
-            message = "Permanently delete all ${notesInTrash.size} notes in trash? This action cannot be reversed.",
-            confirmLabel = "Empty All",
+            title = strings.emptyTrash,
+            message = strings.local("Остаточно видалити всі нотатки з кошика?", "Permanently delete all trashed notes?", "Удалить все заметки из корзины навсегда?"),
+            confirmLabel = strings.emptyTrash,
             isDestructive = true,
             onConfirm = {
                 viewModelScope.launch {
@@ -403,7 +453,7 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     fun addAttachmentFromUri(uri: Uri, noteId: String? = _activeNoteId.value) {
         if (noteId == null) return
         val context = getApplication<Application>()
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 val contentResolver = context.contentResolver
                 val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
@@ -419,10 +469,10 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
                 // Copy to app internal storage
                 val attachmentsDir = File(context.filesDir, "attachments").apply { mkdirs() }
-                val targetFile = File(attachmentsDir, "${System.currentTimeMillis()}_$fileName")
+                val targetFile = File(attachmentsDir, UUID.randomUUID().toString())
 
                 var bytesCopied = 0L
-                contentResolver.openInputStream(uri)?.use { input ->
+                requireNotNull(contentResolver.openInputStream(uri)).use { input ->
                     FileOutputStream(targetFile).use { output ->
                         val buffer = ByteArray(8192)
                         var read: Int
@@ -435,13 +485,13 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
 
                 repository.addAttachment(
                     noteId = noteId,
-                    fileName = fileName,
+                    fileName = fileName.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).ifBlank { "file" },
                     mimeType = mimeType,
                     localPath = targetFile.absolutePath,
                     fileSize = bytesCopied
                 )
             } catch (e: Exception) {
-                e.printStackTrace()
+                _saveStatus.value = "error"
             }
         }
     }
@@ -472,12 +522,23 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleFolderPin(folder: Folder) {
+        viewModelScope.launch { repository.toggleFolderPin(folder.id) }
+    }
+
+    fun sortFolders(order: String) {
+        viewModelScope.launch { repository.saveSetting("folderSort", order) }
+    }
+
     fun confirmDeleteFolder(folder: Folder) {
         _confirmModalState.value = ConfirmModalState(
             isOpen = true,
-            title = "Delete Folder?",
-            message = "Delete \"${folder.name}\" and all nested subfolders? Notes within these folders will be moved to root without being deleted.",
-            confirmLabel = "Delete Folder",
+            title = strings.deleteFolder,
+            message = "«${folder.name}»\n" + strings.local(
+                "Нотатки залишаться в розділі «Без папки». Вкладені папки перемістяться на рівень вище.",
+                "Notes will move to No folder. Subfolders will move up one level.",
+                "Заметки останутся в разделе «Без папки». Вложенные папки переместятся на уровень выше."),
+            confirmLabel = strings.deleteFolder,
             isDestructive = true,
             onConfirm = {
                 viewModelScope.launch {
@@ -511,9 +572,9 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmDeleteTag(tag: Tag) {
         _confirmModalState.value = ConfirmModalState(
             isOpen = true,
-            title = "Delete Tag?",
-            message = "Remove tag \"#${tag.name}\"? It will be unlinked from all notes.",
-            confirmLabel = "Delete",
+            title = strings.deleteTag,
+            message = strings.local("Вилучити тег з усіх нотаток?", "Unlink this tag from all notes?", "Убрать тег из всех заметок?") + " #${tag.name}",
+            confirmLabel = strings.deleteTag,
             isDestructive = true,
             onConfirm = {
                 viewModelScope.launch {
@@ -575,83 +636,109 @@ class TumbaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.clearSearchHistory() }
     }
 
-    // Backup & Restore
-    fun generateBackupData(
-        revisionsSnapshot: List<NoteRevision> = revisions.value
-    ): BackupData {
-        val currentNotes = notes.value
-        val currentFolders = folders.value
-        val currentTags = tags.value
-        val currentNoteTags = mutableListOf<Pair<String, String>>()
-        noteTagsMap.value.forEach { (noteId, tagIds) ->
-            tagIds.forEach { tagId -> currentNoteTags.add(Pair(noteId, tagId)) }
-        }
-        return BackupData(
-            version = "2.0.0",
-            timestamp = System.currentTimeMillis(),
-            notes = currentNotes,
-            folders = currentFolders,
-            tags = currentTags,
-            noteTags = currentNoteTags,
-            settings = settings.value,
-            templates = templates.value,
-            noteRevisions = revisionsSnapshot,
-            links = links.value,
-            attachments = attachments.value,
-            journalEntries = journalEntries.value
-        )
+    fun dismissBackup() {
+        if (_backup.value != BackupState.Busy) _backup.value = BackupState.Idle
     }
 
-    fun writeBackupToUri(uri: Uri, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    private fun backupTask(block: suspend () -> BackupState) {
+        if (_backup.value == BackupState.Busy) return
+        _backup.value = BackupState.Busy
         viewModelScope.launch {
-            try {
-                val context = getApplication<Application>()
-                val jsonString = TextFormatUtils.backupToJson(generateBackupData())
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(jsonString.toByteArray(Charsets.UTF_8))
+            _backup.value = try {
+                drainDrafts()
+                check(drafts.isEmpty())
+                block()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                val message = when (failure) {
+                    is SafetyCopyFailed -> strings.local("Не вдалося перевірити локальну копію. Відновлення зупинено.",
+                        "Could not verify the safety copy. Restore stopped.", "Не удалось проверить локальную копию. Восстановление остановлено.")
+                    is LegacyAttachmentMissing -> strings.local("У старому файлі є лише шляхи до вкладень. Потрібні оригінальні вкладення на цьому пристрої.",
+                        "This old backup needs the original attachments on this device.", "Нужны исходные вложения на этом устройстве.")
+                    is BackupTooLarge -> strings.local("Перевищено ліміт для JSON (16 МіБ), вкладень (10 МіБ) або тексту одного запису (1,5 МіБ).",
+                        "Limit exceeded (16 MiB JSON, 10 MiB attachments or 1.5 MiB text per record).", "Превышен лимит для JSON (16 МиБ), вложений (10 МиБ) или текста одной записи (1,5 МиБ).")
+                    else -> strings.local("Не вдалося завершити операцію. Перевірте формат копії, доступ і вільне місце.",
+                        "Operation failed. Check the backup format, access and free space.",
+                        "Ошибка операции. Проверьте формат файла, доступ и свободное место.")
                 }
-                onSuccess()
-            } catch (e: Exception) {
-                onError(e.localizedMessage ?: "Failed to write backup")
+                BackupState.Result(message, true)
             }
         }
     }
 
-    fun readBackupFromUri(uri: Uri, mode: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val context = getApplication<Application>()
-                val content = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    stream.bufferedReader(Charsets.UTF_8).readText()
-                } ?: throw IllegalArgumentException("Cannot read file")
+    fun exportBackup(uri: Uri) = backupTask {
+        val output = store.export()
+        withContext(Dispatchers.IO) {
+            val resolver = getApplication<Application>().contentResolver
+            requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(output); it.flush() }
+        }
+        BackupState.Result(strings.local("Резервну копію створено.", "Backup saved.", "Резервная копия создана."))
+    }
 
-                val backup = TextFormatUtils.parseBackupJson(content)
-                repository.importBackup(backup, mode)
-                onSuccess()
-            } catch (e: Exception) {
-                onError(e.localizedMessage ?: "Invalid or corrupt backup file")
+    fun sendJson(copy: Boolean) = backupTask {
+        val context = getApplication<Application>()
+        val bytes = store.export()
+        if (copy) {
+            if (bytes.size > 200000) return@backupTask BackupState.Result(strings.local(
+                "Для великої копії скористайтеся збереженням у файл.", "Save this large backup to a file.",
+                "Сохраните большую копию в файл."), true)
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("TUMBA NOTES", bytes.toString(Charsets.UTF_8)))
+            BackupState.Result(strings.backupCopied)
+        } else {
+            val file = withContext(Dispatchers.IO) {
+                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                File(dir, "TUMBA-Notes.json").apply { writeBytes(bytes) }
             }
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(android.content.Intent.createChooser(intent, strings.shareFile)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            BackupState.Idle
         }
     }
 
-    fun importBackupFromString(json: String, mode: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val backup = TextFormatUtils.parseBackupJson(json)
-                repository.importBackup(backup, mode)
-                onSuccess()
-            } catch (e: Exception) {
-                onError(e.localizedMessage ?: "Invalid JSON backup")
+    fun previewBackup(uri: Uri? = null, json: String? = null) = backupTask {
+        withContext(Dispatchers.IO) {
+            val stream = when {
+                uri != null -> getApplication<Application>().contentResolver.openInputStream(uri)
+                json != null -> json.byteInputStream()
+                else -> store.latestRecovery()?.inputStream()
             }
+            BackupState.Preview(requireNotNull(stream).use { store.preview(it) })
+        }
+    }
+
+    fun hasRecovery() = store.latestRecovery() != null
+
+    fun restore(mode: RestoreMode) {
+        val plan = (_backup.value as? BackupState.Preview)?.plan ?: return
+        backupTask {
+            val old = notes.value
+            val applied = store.restore(plan, mode)
+            if (mode == RestoreMode.REPLACE) old.filter { it.reminderAt != null }.forEach {
+                runCatching { ReminderScheduler.cancelReminder(getApplication(), it.id) }
+            }
+            rescheduleAllReminders()
+            _activeNoteId.value = null
+            selectSection(ViewSection.HOME)
+            BackupState.Result(strings.local("Відновлення завершено", "Restore complete", "Восстановление завершено") +
+                " · " + strings.noteCount(applied.notes.size) + " · " + strings.folders + " " + applied.folders.size +
+                " · " + strings.tags + " " + applied.tags.size + " · " + strings.attachments + " " + applied.attachments.size)
         }
     }
 
     fun confirmClearAllData() {
         _confirmModalState.value = ConfirmModalState(
             isOpen = true,
-            title = "Wipe All Data?",
-            message = "Are you sure you want to delete ALL notes, folders, tags, attachments, and settings? This cannot be undone.",
-            confirmLabel = "Wipe All Data",
+            title = strings.clearAllData,
+            message = strings.clearAllDataDesc,
+            confirmLabel = strings.clearAllData,
             isDestructive = true,
             onConfirm = {
                 viewModelScope.launch {

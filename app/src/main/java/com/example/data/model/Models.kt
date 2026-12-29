@@ -23,7 +23,8 @@ data class Folder(
     val color: String = "#8E9096",
     val icon: String = "folder",
     val description: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val isPinned: Boolean = false
 )
 
 data class Tag(
@@ -50,11 +51,15 @@ data class AppSettings(
     val historyRetentionCount: Int = 25,
     val defaultTemplateId: String? = null,
     val profileNickname: String = "TUMBA User",
-    val profileAvatarPath: String? = null
+    val profileAvatarPath: String? = null,
+    val folderSort: String = "name"
 )
 
 enum class ViewSection(val id: String, val title: String) {
     HOME("home", "Home"),
+    FAVORITES("favorites", "Favorites"),
+    PINNED("pinned", "Pinned"),
+    UNFILED("unfiled", "Unfiled"),
     ALL("all", "All Notes"),
     REMINDERS("reminders", "Reminders"),
     ARCHIVE("archive", "Archive"),
@@ -114,7 +119,7 @@ data class SearchHistoryItem(
 )
 
 data class BackupData(
-    val version: String = "2.0.0",
+    val version: String = "3.0.0",
     val timestamp: Long = System.currentTimeMillis(),
     val notes: List<Note>,
     val folders: List<Folder>,
@@ -125,5 +130,6 @@ data class BackupData(
     val noteRevisions: List<NoteRevision> = emptyList(),
     val links: List<NoteLink> = emptyList(),
     val attachments: List<Attachment> = emptyList(),
-    val journalEntries: List<JournalEntry> = emptyList()
+    val journalEntries: List<JournalEntry> = emptyList(),
+    val attachmentData: Map<String, String> = emptyMap()
 )

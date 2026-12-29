@@ -106,6 +106,16 @@ class TumbaMigrationTest {
             assertTrue("Table $table should exist after migration 1->2", count > 0)
         }
 
+        db.execSQL("INSERT INTO folders VALUES ('f','Папка',NULL,'#FFFFFF','folder','',123)")
+        db.execSQL("UPDATE notes SET folderId = 'f'")
+        TumbaDatabase.MIGRATION_2_3.migrate(db)
+        TumbaDatabase.MIGRATION_3_4.migrate(db)
+        TumbaDatabase.MIGRATION_4_5.migrate(db)
+        db.query("SELECT n.content, f.name, f.isPinned, n.reminderAt FROM notes n JOIN folders f ON n.folderId = f.id").use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.getString(0) == "Hello" && it.getString(1) == "Папка")
+            assertTrue(it.getInt(2) == 0 && it.isNull(3))
+        }
         db.close()
     }
 }

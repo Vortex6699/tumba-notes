@@ -2,21 +2,12 @@ package com.example.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.example.R
 
-/**
- * TUMBA 1.2.3 typography.
- *
- * Manrope carries the interface — quiet, geometric and highly legible at small
- * sizes. Newsreader is used only for note titles and display moments, giving
- * writing an editorial, paper-like voice.
- */
-val TumbaSans = FontFamily(Font(R.font.manrope))
-val TumbaSerif = FontFamily(Font(R.font.newsreader))
+val TumbaSans = FontFamily.SansSerif
+val TumbaSerif = TumbaSans
 
 val Typography =
     Typography(
@@ -29,34 +20,34 @@ val Typography =
         ),
         displayMedium = TextStyle(
             fontFamily = TumbaSerif,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 28.sp,
             lineHeight = 34.sp,
             letterSpacing = (-0.3).sp
         ),
         headlineLarge = TextStyle(
             fontFamily = TumbaSerif,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 24.sp,
             lineHeight = 31.sp,
             letterSpacing = (-0.2).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = TumbaSerif,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             lineHeight = 27.sp,
             letterSpacing = (-0.1).sp
         ),
         headlineSmall = TextStyle(
             fontFamily = TumbaSans,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
             lineHeight = 25.sp
         ),
         titleLarge = TextStyle(
             fontFamily = TumbaSans,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 17.sp,
             lineHeight = 24.sp
         ),
@@ -76,7 +67,7 @@ val Typography =
             fontFamily = TumbaSans,
             fontWeight = FontWeight.Normal,
             fontSize = 16.sp,
-            lineHeight = 26.sp,
+            lineHeight = 21.sp,
             letterSpacing = 0.1.sp
         ),
         bodyMedium = TextStyle(
@@ -95,7 +86,7 @@ val Typography =
         ),
         labelLarge = TextStyle(
             fontFamily = TumbaSans,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             lineHeight = 18.sp,
             letterSpacing = 0.2.sp

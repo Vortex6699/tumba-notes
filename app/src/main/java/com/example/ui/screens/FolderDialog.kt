@@ -1,4 +1,9 @@
 package com.example.ui.screens
+import com.example.ui.theme.local
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,11 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
@@ -63,30 +67,21 @@ import com.example.data.model.Folder
 import com.example.ui.theme.LocalTumbaColors
 import com.example.ui.theme.LocalTumbaStrings
 
-val FOLDER_COLORS = listOf(
-    "#B7B9BE", // Light Graphite
-    "#8E9096", // Medium Graphite
-    "#63666E", // Deep Slate
-    "#4A4D53", // Charcoal
-    "#D4AF37", // Muted Gold
-    "#93C5FD", // Ice Blue
-    "#A7F3D0", // Sage
-    "#FCA5A5"  // Dusty Rose
-)
+val FOLDER_COLORS = com.example.utils.NoteColorHelper.labels.take(3)
 
 val FOLDER_ICON_MAP = mapOf(
-    "folder" to Icons.Default.Folder,
-    "book-open" to Icons.Default.Book,
-    "code" to Icons.Default.Code,
-    "lightbulb" to Icons.Default.Lightbulb,
-    "briefcase" to Icons.Default.Work,
-    "layers" to Icons.Default.Layers,
-    "bookmark" to Icons.Default.Bookmark,
-    "archive" to Icons.Default.Archive,
-    "terminal" to Icons.Default.Terminal,
-    "globe" to Icons.Default.Public,
-    "file-text" to Icons.Default.Description,
-    "heart" to Icons.Default.Favorite
+    "folder" to Icons.Outlined.Folder,
+    "book-open" to Icons.Outlined.Book,
+    "code" to Icons.Outlined.Code,
+    "lightbulb" to Icons.Outlined.Lightbulb,
+    "briefcase" to Icons.Outlined.Work,
+    "layers" to Icons.Outlined.Layers,
+    "bookmark" to Icons.Outlined.Bookmark,
+    "archive" to Icons.Outlined.Archive,
+    "terminal" to Icons.Outlined.Terminal,
+    "globe" to Icons.Outlined.Public,
+    "file-text" to Icons.Outlined.Description,
+    "heart" to Icons.Outlined.Favorite
 )
 
 @Composable
@@ -105,7 +100,7 @@ fun FolderDialog(
 
     var name by remember { mutableStateOf("") }
     var selectedParentId by remember { mutableStateOf<String?>(null) }
-    var color by remember { mutableStateOf("#8E9096") }
+    var color by remember { mutableStateOf("#A3A3A3") }
     var icon by remember { mutableStateOf("folder") }
     var description by remember { mutableStateOf("") }
     var showParentDropdown by remember { mutableStateOf(false) }
@@ -120,7 +115,7 @@ fun FolderDialog(
         } else {
             name = ""
             selectedParentId = parentFolderId
-            color = "#8E9096"
+            color = "#A3A3A3"
             icon = "folder"
             description = ""
         }
@@ -132,7 +127,7 @@ fun FolderDialog(
         fun isDescendantOf(candidate: Folder, ancestorId: String): Boolean {
             var depth = 0
             var parentId = candidate.parentId
-            while (depth < 64) {
+            while (depth < 128) {
                 val current = parentId ?: return false
                 if (current == ancestorId) return true
                 parentId = existingFolders.find { it.id == current }?.parentId
@@ -169,16 +164,16 @@ fun FolderDialog(
             ) {
                 // Name Input
                 Column {
-                    Text(strings.folderName, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.folderName, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = { Text("e.g. Daily Journal, Web Dev", fontSize = 12.sp, color = colors.textMuted) },
+                        placeholder = { Text(strings.local("Наприклад, Робота", "For example, Work", "Например, Работа"), fontSize = 14.sp, color = colors.textMuted) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("folder_name_input"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = colors.bgElevated,
                             unfocusedContainerColor = colors.bgElevated,
@@ -193,15 +188,15 @@ fun FolderDialog(
 
                 // Parent Folder Selector
                 Column {
-                    Text(strings.parentFolderOptional, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.parentFolderOptional, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(4.dp))
                     Box {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(colors.bgElevated)
-                                .border(0.8.dp, colors.borderColor, RoundedCornerShape(8.dp))
+                                .border(0.8.dp, colors.borderColor, RoundedCornerShape(16.dp))
                                 .clickable { showParentDropdown = true }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -209,7 +204,7 @@ fun FolderDialog(
                         ) {
                             Text(
                                 text = parentFolder?.name ?: strings.rootFolderOption,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 color = colors.textPrimary
                             )
                         }
@@ -220,7 +215,7 @@ fun FolderDialog(
                             modifier = Modifier.background(colors.bgElevated)
                         ) {
                             DropdownMenuItem(
-                                text = { Text(strings.rootFolderOption, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.rootFolderOption, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     selectedParentId = null
                                     showParentDropdown = false
@@ -228,8 +223,8 @@ fun FolderDialog(
                             )
                             parentCandidates.forEach { f ->
                                 DropdownMenuItem(
-                                    leadingIcon = { Icon(Icons.Default.Folder, null, tint = colors.accent, modifier = Modifier.size(16.dp)) },
-                                    text = { Text(f.name, fontSize = 12.sp, color = colors.textPrimary) },
+                                    leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = colors.accent, modifier = Modifier.size(16.dp)) },
+                                    text = { Text(f.name, fontSize = 14.sp, color = colors.textPrimary) },
                                     onClick = {
                                         selectedParentId = f.id
                                         showParentDropdown = false
@@ -242,14 +237,14 @@ fun FolderDialog(
 
                 // Description Input
                 Column {
-                    Text(strings.descriptionOptional, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.descriptionOptional, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        placeholder = { Text("Short note on folder purpose", fontSize = 12.sp, color = colors.textMuted) },
+                        placeholder = { Text(strings.local("Про що ця папка", "Folder purpose", "О чём эта папка"), fontSize = 14.sp, color = colors.textMuted) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = colors.bgElevated,
                             unfocusedContainerColor = colors.bgElevated,
@@ -264,7 +259,7 @@ fun FolderDialog(
 
                 // Color accent picker
                 Column {
-                    Text(strings.colorAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.colorAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
@@ -277,7 +272,7 @@ fun FolderDialog(
                             val isSelected = color.equals(cHex, ignoreCase = true)
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .background(c)
                                     .border(if (isSelected) 2.dp else 0.dp, if (isSelected) colors.textPrimary else Color.Transparent, CircleShape)
@@ -285,7 +280,7 @@ fun FolderDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isSelected) {
-                                    Icon(Icons.Default.Check, null, tint = colors.bgMain, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Outlined.Check, null, tint = colors.bgMain, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -294,7 +289,7 @@ fun FolderDialog(
 
                 // Icon picker
                 Column {
-                    Text(strings.icon, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.icon, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
@@ -306,10 +301,10 @@ fun FolderDialog(
                             val isSelected = icon == key
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(if (isSelected) colors.bgElevated else colors.bgMain)
-                                    .border(if (isSelected) 1.dp else 0.8.dp, if (isSelected) colors.accent else colors.borderColor, RoundedCornerShape(6.dp))
+                                    .border(if (isSelected) 1.dp else 0.8.dp, if (isSelected) colors.accent else colors.borderColor, RoundedCornerShape(16.dp))
                                     .clickable { icon = key },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -329,15 +324,15 @@ fun FolderDialog(
                 },
                 enabled = name.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.bgMain),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.testTag("save_folder_confirm_button")
             ) {
-                Text(if (folderToEdit != null) strings.updateFolderButton else strings.createFolderButton, fontSize = 12.sp)
+                Text(if (folderToEdit != null) strings.updateFolderButton else strings.createFolderButton, fontSize = 14.sp)
             }
         },
         dismissButton = {
             TextButton(onClick = onClose) {
-                Text(strings.cancel, color = colors.textSecondary, fontSize = 12.sp)
+                Text(strings.cancel, color = colors.textSecondary, fontSize = 14.sp)
             }
         },
         containerColor = colors.bgCard

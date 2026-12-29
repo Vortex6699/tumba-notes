@@ -1,4 +1,10 @@
 package com.example.ui.screens
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import com.example.ui.theme.local
 
 import android.content.Intent
 import android.content.Context
@@ -70,6 +76,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -181,8 +188,13 @@ fun NoteEditorScreen(
     }
 
     var title by remember(note.id) { mutableStateOf(note.title) }
-    var noteColor by remember(note.id, note.color) { mutableStateOf(note.color) }
-    var selectedFolderId by remember(note.id, note.folderId) { mutableStateOf(note.folderId) }
+    var draftContent by remember(note.id) { mutableStateOf(note.content) }
+    var readMode by remember(note.id) { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime.getBottom(density) > 0
+    val compactHeader = keyboard && (showSmallViewport() || density.fontScale > 1.25f)
+    var noteColor by remember(note.id) { mutableStateOf(note.color) }
+    var selectedFolderId by remember(note.id) { mutableStateOf(note.folderId) }
 
     // Word / character counters follow the live editor buffer, not the last saved snapshot
     var liveWordCount by remember(note.id) { mutableStateOf(TextFormatUtils.getWordCount(note.content)) }
@@ -221,12 +233,12 @@ fun NoteEditorScreen(
         val c = colors.textMuted
         android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
     }
-    val codeBgColorInt = android.graphics.Color.parseColor("#26282C")
+    val codeBgColorInt = android.graphics.Color.parseColor("#292929")
 
     fun currentNoteState(): Note {
         // null means the editor view has not attached yet, so the stored content is still
         // authoritative. A blank string is a real value: the user may have emptied the note.
-        val currentContent = wysiwygState.getContentOrNull() ?: note.content
+        val currentContent = draftContent
         return note.copy(
             title = title,
             content = currentContent,
@@ -238,7 +250,7 @@ fun NoteEditorScreen(
 
     // Flush save immediately before exiting
     fun saveAndExit() {
-        onSaveNote(currentNoteState())
+        if (currentNoteState() != note) onSaveNote(currentNoteState())
         onBack()
     }
 
@@ -252,41 +264,9 @@ fun NoteEditorScreen(
     }
 
     val isLight = colors.isLight
-    val noteSurfaceColor = remember(noteColor, isLight) {
-        NoteColorHelper.getEffectiveNoteBg(noteColor, isLight, colors.bgCard)
-    }
-    val editorView = LocalView.current
-    SideEffect {
-        val window = editorView.context.findActivity()?.window
-        if (window != null) {
-            // On Android 15+ edge-to-edge makes statusBarColor transparent-only;
-            // the decor background supplies the visible color behind the status icons.
-            window.decorView.setBackgroundColor(noteSurfaceColor.toArgb())
-            window.statusBarColor = noteSurfaceColor.toArgb()
-            window.navigationBarColor = colors.bgSidebar.toArgb()
-            val controller = WindowCompat.getInsetsController(window, editorView)
-            controller.isAppearanceLightStatusBars = android.graphics.Color.luminance(noteSurfaceColor.toArgb()) > 0.5f
-            controller.isAppearanceLightNavigationBars = colors.isLight
-        }
-    }
-    DisposableEffect(editorView) {
-        onDispose {
-            editorView.context.findActivity()?.window?.let { window ->
-                window.decorView.setBackgroundColor(colors.bgMain.toArgb())
-                window.statusBarColor = colors.bgMain.toArgb()
-                window.navigationBarColor = colors.bgSidebar.toArgb()
-                val controller = WindowCompat.getInsetsController(window, editorView)
-                controller.isAppearanceLightStatusBars = colors.isLight
-                controller.isAppearanceLightNavigationBars = colors.isLight
-            }
-        }
-    }
-    val editorTextColor = remember(noteSurfaceColor) {
-        NoteColorHelper.getTextColorForBackground(noteSurfaceColor)
-    }
-    val editorSecondaryTextColor = remember(noteSurfaceColor) {
-        NoteColorHelper.getSecondaryTextColorForBackground(noteSurfaceColor)
-    }
+    val noteSurfaceColor = NoteColorHelper.getEffectiveNoteBg(noteColor, isLight, colors.bgMain)
+    val editorTextColor = colors.textPrimary
+    val editorSecondaryTextColor = colors.textSecondary
 
     val selectionColors = TextSelectionColors(
         handleColor = colors.accent,
@@ -300,11 +280,11 @@ fun NoteEditorScreen(
                 .background(noteSurfaceColor)
                 .imePadding()
         ) {
-            // Minimalist Google Keep Style Top Bar
+        // Keep navigation and frequently used actions within reach.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = if (compactHeader) 0.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -329,27 +309,27 @@ fun NoteEditorScreen(
                     IconButton(
                         onClick = { onTogglePin(note.id) },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("editor_pin_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PushPin,
+                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                         contentDescription = if (note.isPinned) strings.unpin else strings.pinToTop,
-                            tint = if (note.isPinned) colors.accent else editorSecondaryTextColor,
-                            modifier = Modifier.size(19.dp)
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
                     // Favorite Star
                     IconButton(
                         onClick = { onToggleFavorite(note.id) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = if (note.isFavorite) Icons.Filled.Star else Icons.Outlined.Star,
+                            imageVector = if (note.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             contentDescription = strings.favorites,
-                            tint = if (note.isFavorite) colors.accent else colors.textSecondary,
-                            modifier = Modifier.size(19.dp)
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
@@ -357,13 +337,13 @@ fun NoteEditorScreen(
                     Box {
                         IconButton(
                             onClick = { showMoreMenu = true },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = strings.moreActions,
                                 tint = colors.textSecondary,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -372,21 +352,28 @@ fun NoteEditorScreen(
                             onDismissRequest = { showMoreMenu = false },
                             modifier = Modifier.background(colors.bgElevated)
                         ) {
+                            Action(strings.assignTags, Icons.Outlined.LocalOffer) { showMoreMenu = false; showTagDialog = true }
+                            Action(if (readMode) strings.editMode else strings.readingMode,
+                                if (readMode) Icons.Outlined.Edit else Icons.AutoMirrored.Outlined.MenuBook) {
+                                showMoreMenu = false
+                                readMode = !readMode
+                                wysiwygState.editText?.clearFocus()
+                            }
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Default.Palette, null, tint = colors.accent, modifier = Modifier.size(16.dp)) },
-                                text = { Text(strings.noteColor, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.noteColor, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = { showMoreMenu = false; showColorPicker = true }
                             )
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Default.NotificationsNone, null, tint = colors.accent, modifier = Modifier.size(16.dp)) },
-                                text = { Text(if (reminderAt == null) strings.reminderAdd else strings.reminderEdit, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(if (reminderAt == null) strings.reminderAdd else strings.reminderEdit, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = { showMoreMenu = false; showReminderDialog = true }
                             )
                             DropdownMenuItem(
                                 leadingIcon = {
                                     Icon(Icons.Default.History, null, tint = colors.accent, modifier = Modifier.size(16.dp))
                                 },
-                                text = { Text(strings.historyRevisions, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.historyRevisions, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     showMoreMenu = false
                                     showRevisionsDialog = true
@@ -397,7 +384,7 @@ fun NoteEditorScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.AttachFile, null, tint = colors.accent, modifier = Modifier.size(16.dp))
                                 },
-                                text = { Text("${strings.attachments} (${attachments.size})", fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text("${strings.attachments} (${attachments.size})", fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     showMoreMenu = false
                                     showAttachmentsSheet = true
@@ -408,10 +395,10 @@ fun NoteEditorScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.Share, null, tint = colors.accent, modifier = Modifier.size(16.dp))
                                 },
-                                text = { Text(strings.shareNoteText, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.shareNoteText, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     showMoreMenu = false
-                                    val currentText = wysiwygState.getContent()
+                                    val currentText = draftContent
                                     val sendIntent = Intent().apply {
                                         action = Intent.ACTION_SEND
                                         putExtra(Intent.EXTRA_TEXT, "$title\n\n$currentText")
@@ -425,7 +412,7 @@ fun NoteEditorScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.ContentCopy, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                                 },
-                                text = { Text(strings.duplicateNote, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.duplicateNote, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     showMoreMenu = false
                                     onDuplicateNote(currentNoteState())
@@ -436,7 +423,7 @@ fun NoteEditorScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.Archive, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                                 },
-                                text = { Text(strings.archiveNote, fontSize = 12.sp, color = colors.textPrimary) },
+                                text = { Text(strings.archiveNote, fontSize = 14.sp, color = colors.textPrimary) },
                                 onClick = {
                                     showMoreMenu = false
                                     onSaveNote(currentNoteState())
@@ -462,13 +449,12 @@ fun NoteEditorScreen(
                 }
             }
 
-            HorizontalDivider(color = colors.borderColor.copy(alpha = 0.4f), thickness = 0.5.dp)
 
             // Image Attachments Carousel at Top of Note (if any images attached)
             val imageAttachments = remember(attachments) {
                 attachments.filter { it.mimeType.startsWith("image/") }
             }
-            if (imageAttachments.isNotEmpty()) {
+        if (imageAttachments.isNotEmpty() && !keyboard && !showSmallViewport()) {
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -495,44 +481,38 @@ fun NoteEditorScreen(
             }
 
             // Title Input Area
-            Column(
+        if (!compactHeader || !showFormatBar) Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 10.dp)
+                .padding(start = 16.dp, end = 16.dp, top = if (keyboard) 0.dp else 12.dp, bottom = 8.dp)
             ) {
                 BasicTextField(
                     value = title,
-                    onValueChange = { newTitle ->
-                        title = newTitle
-                        onSaveNote(
-                            note.copy(
-                                title = newTitle,
-                                content = wysiwygState.getContentOrNull() ?: note.content,
-                                folderId = selectedFolderId,
-                                color = noteColor
-                            )
-                        )
+                readOnly = readMode,
+                onValueChange = { newTitle ->
+                    title = newTitle
+                    onSaveNote(currentNoteState())
                     },
                     textStyle = TextStyle(
                         color = editorTextColor,
-                        fontFamily = TumbaSerif,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                         fontSize = 27.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         lineHeight = 34.sp,
                         letterSpacing = (-0.3).sp
                     ),
                     cursorBrush = SolidColor(colors.accent),
                     singleLine = false,
-                    maxLines = 3,
+                maxLines = if (keyboard) 1 else 3,
                     decorationBox = { innerTextField ->
                         if (title.isEmpty()) {
                             Text(
                                 text = strings.untitledPlaceholder,
                                 style = TextStyle(
                                     color = editorSecondaryTextColor.copy(alpha = 0.55f),
-                                    fontFamily = TumbaSerif,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                                     fontSize = 27.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     lineHeight = 34.sp
                                 )
                             )
@@ -545,138 +525,37 @@ fun NoteEditorScreen(
                 )
             }
 
-            // Sub-header Badges: Folder selector & Tags
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Folder Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.bgElevated.copy(alpha = 0.8f),
-                    border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.borderColor),
-                    modifier = Modifier.clickable { showFolderMenu = true }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Folder,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = currentFolder?.name ?: strings.noFolder,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.textPrimary,
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
+        if (!keyboard) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { showFolderMenu = true }, shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    Icon(Icons.Outlined.Folder, null, Modifier.size(20.dp))
+                    Text(currentFolder?.name ?: strings.noFolder, Modifier.padding(horizontal = 6.dp).widthIn(max = 160.dp),
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
                 }
-
-                // Reminder chip: only show a reminder after one has been set.
-                if (reminderAt?.let { it > System.currentTimeMillis() } == true) Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (reminderAt != null && reminderAt!! > System.currentTimeMillis()) {
-                        colors.accentWarm.copy(alpha = 0.14f)
-                    } else {
-                        colors.bgElevated.copy(alpha = 0.8f)
-                    },
-                    border = androidx.compose.foundation.BorderStroke(
-                        0.8.dp,
-                        if (reminderAt != null && reminderAt!! > System.currentTimeMillis()) {
-                            colors.accentWarm.copy(alpha = 0.4f)
-                        } else {
-                            colors.borderColor
-                        }
-                    ),
-                    modifier = Modifier
-                        .clickable { showReminderDialog = true }
-                        .testTag("editor_reminder_chip")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsNone,
-                            contentDescription = null,
-                            tint = if (reminderAt != null) colors.accentWarm else colors.accent,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = reminderAt?.let { TextFormatUtils.formatReminderDateTime(it) }.orEmpty(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-                }
-
-                // Tags chips
-                assignedTags.forEach { tag ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.Transparent,
-                    ) {
-                        Text(
-                            text = "#${tag.name}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.textSecondary,
-                                fontSize = 11.sp
-                            ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                // Add / Edit Tag Button
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.bgElevated.copy(alpha = 0.8f),
-                    modifier = Modifier.clickable { showTagDialog = true }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = strings.assignTags,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = colors.accent,
-                                fontSize = 11.sp
-                            )
-                        )
+                assignedTags.forEachIndexed { index, tag ->
+                    OutlinedButton(onClick = { onUpdateNoteTags(note.id, noteTagIds - tag.id) },
+                        shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        if (index == 0) Icon(Icons.Outlined.LocalOffer, null, Modifier.size(18.dp))
+                        Text(tag.name, Modifier.padding(horizontal = 6.dp).widthIn(max = 160.dp),
+                            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.Close, strings.deleteTag, Modifier.size(16.dp))
                     }
                 }
             }
-
-
-            HorizontalDivider(color = colors.borderColor.copy(alpha = 0.3f), thickness = 0.5.dp)
+            IconButton({ showTagDialog = true }) { Icon(Icons.Outlined.NewLabel, strings.assignTags) }
+        }
 
             // Pure WYSIWYG Editor Body: Directly shows bold, headers, checkboxes, lists & quotes!
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 6.dp)
+                .padding(start = 16.dp, end = 16.dp, top = if (keyboard) 4.dp else 18.dp, bottom = 4.dp)
             ) {
                 val fontSizeSp = when (settings.fontSize) {
                     "small" -> 14.5f
@@ -690,7 +569,8 @@ fun NoteEditorScreen(
                     TumbaWysiwygEditor(
                         state = wysiwygState,
                         initialContent = note.content,
-                        fontSize = fontSizeSp,
+                    fontSize = fontSizeSp,
+                    readOnly = readMode,
                         fontFamilyStyle = settings.editorFontFamily,
                         placeholderText = strings.editorPlaceholder,
                         overrideTextColor = editorTextColor,
@@ -698,14 +578,8 @@ fun NoteEditorScreen(
                         onContentChanged = { updatedContent ->
                             liveWordCount = TextFormatUtils.getWordCount(updatedContent)
                             liveCharCount = TextFormatUtils.getCharCount(updatedContent)
-                            onSaveNote(
-                                note.copy(
-                                    title = title,
-                                    content = updatedContent,
-                                    folderId = selectedFolderId,
-                                    color = noteColor
-                                )
-                            )
+                        draftContent = updatedContent
+                        onSaveNote(currentNoteState())
                         },
                         onLinkTapped = { targetTitle ->
                             onOpenLinkedNote(targetTitle)
@@ -717,7 +591,7 @@ fun NoteEditorScreen(
 
             // Formatting toolbar: visible only while the editor is in use
             AnimatedVisibility(
-                visible = showFormatBar,
+            visible = showFormatBar && !readMode,
                 enter = fadeIn(tween(180)) + expandVertically(tween(180)),
                 exit = fadeOut(tween(150)) + shrinkVertically(tween(150))
             ) {
@@ -733,32 +607,32 @@ fun NoteEditorScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Undo & Redo
-                IconButton(onClick = { wysiwygState.undo() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = strings.undo, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.undo() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = strings.undo, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
-                IconButton(onClick = { wysiwygState.redo() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = strings.redo, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.redo() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = strings.redo, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 Box(modifier = Modifier.width(1.dp).height(18.dp).background(colors.borderColor))
 
                 // Bold (Instant visual bold)
-                IconButton(onClick = { wysiwygState.toggleBold() }, modifier = Modifier.size(34.dp).testTag("toolbar_bold_button")) {
-                    Icon(Icons.Default.FormatBold, contentDescription = strings.bold, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.toggleBold() }, modifier = Modifier.size(48.dp).testTag("toolbar_bold_button")) {
+                    Icon(Icons.Default.FormatBold, contentDescription = strings.bold, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Italic (Instant visual italic)
-                IconButton(onClick = { wysiwygState.toggleItalic() }, modifier = Modifier.size(34.dp).testTag("toolbar_italic_button")) {
-                    Icon(Icons.Default.FormatItalic, contentDescription = strings.italic, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.toggleItalic() }, modifier = Modifier.size(48.dp).testTag("toolbar_italic_button")) {
+                    Icon(Icons.Default.FormatItalic, contentDescription = strings.italic, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
-                IconButton(onClick = { wysiwygState.toggleUnderline() }, modifier = Modifier.size(34.dp).testTag("toolbar_underline_button")) {
-                    Icon(Icons.Default.FormatUnderlined, contentDescription = strings.underline, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.toggleUnderline() }, modifier = Modifier.size(48.dp).testTag("toolbar_underline_button")) {
+                    Icon(Icons.Default.FormatUnderlined, contentDescription = strings.underline, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Strikethrough
-                IconButton(onClick = { wysiwygState.toggleStrikethrough() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.FormatStrikethrough, contentDescription = strings.strikethrough, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.toggleStrikethrough() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.FormatStrikethrough, contentDescription = strings.strikethrough, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 Box(modifier = Modifier.width(1.dp).height(18.dp).background(colors.borderColor))
@@ -772,78 +646,62 @@ fun NoteEditorScreen(
                 Box(modifier = Modifier.width(1.dp).height(18.dp).background(colors.borderColor))
 
                 // Interactive Checklist [ ] / ☐
-                IconButton(onClick = { wysiwygState.toggleChecklist(mutedColorInt) }, modifier = Modifier.size(34.dp).testTag("toolbar_checklist_button")) {
-                    Icon(Icons.Default.CheckBox, contentDescription = strings.checklist, tint = colors.accent, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.toggleChecklist(mutedColorInt) }, modifier = Modifier.size(48.dp).testTag("toolbar_checklist_button")) {
+                    Icon(Icons.Default.CheckBox, contentDescription = strings.checklist, tint = colors.accent, modifier = Modifier.size(21.dp))
                 }
 
                 // Bullet list •
-                IconButton(onClick = { wysiwygState.insertBulletList(accentColorInt) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = strings.bulletList, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.insertBulletList(accentColorInt) }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = strings.bulletList, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Numbered list 1.
-                IconButton(onClick = { wysiwygState.insertNumberedList() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.FormatListNumbered, contentDescription = strings.numberedList, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.insertNumberedList() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.FormatListNumbered, contentDescription = strings.numberedList, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Blockquote (Instant visual quote border)
-                IconButton(onClick = { wysiwygState.insertQuote(accentColorInt) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.FormatQuote, contentDescription = strings.quote, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.insertQuote(accentColorInt) }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.FormatQuote, contentDescription = strings.quote, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Inline / block Code
-                IconButton(onClick = { wysiwygState.insertCodeBlock(codeBgColorInt) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Code, contentDescription = strings.code, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.insertCodeBlock(codeBgColorInt) }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Code, contentDescription = strings.code, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Divider line
-                IconButton(onClick = { wysiwygState.insertDivider() }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.HorizontalRule, contentDescription = strings.divider, tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { wysiwygState.insertDivider() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.HorizontalRule, contentDescription = strings.divider, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
                 }
 
                 // Attachment
-                IconButton(onClick = onAddAttachment, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.AttachFile, contentDescription = strings.addAttachment, tint = colors.accent, modifier = Modifier.size(17.dp))
+                IconButton(onClick = onAddAttachment, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.AttachFile, contentDescription = strings.addAttachment, tint = colors.accent, modifier = Modifier.size(21.dp))
                 }
 
                 // Link / Internal Note Link
-                IconButton(onClick = { showLinkDialog = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Link, contentDescription = strings.internalLink, tint = colors.accent, modifier = Modifier.size(17.dp))
+                IconButton(onClick = { showLinkDialog = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Link, contentDescription = strings.internalLink, tint = colors.accent, modifier = Modifier.size(21.dp))
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
 
-                // Autosave status
-                Text(
-                    text = if (saveStatus == "saving") strings.saving else strings.saved,
-                    fontSize = 10.sp,
-                    color = if (saveStatus == "saving") colors.accent else colors.textMuted
-                )
             }
             }
             }
 
-            // Sub-footer: words, chars, modified
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.bgSidebar)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$liveWordCount ${strings.words}   $liveCharCount ${strings.chars}   ${TextFormatUtils.getReadingTime(liveWordCount, strings.minRead)}",
-                    fontSize = 10.sp,
-                    color = colors.textMuted
-                )
-                Text(
-                    text = "${strings.modified} ${TextFormatUtils.formatDate(note.updatedAt)}",
-                    fontSize = 10.sp,
-                    color = colors.textMuted
-                )
-            }
+        if (!compactHeader || saveStatus == "error") Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (saveStatus != "saved") Text(if (saveStatus == "error") strings.saveError else strings.saving,
+                color = if (saveStatus == "error") colors.danger else colors.textSecondary)
+            Text("$liveWordCount ${strings.words}", fontSize = 14.sp, color = colors.textSecondary)
+            Text("$liveCharCount ${strings.chars}  ·  ${TextFormatUtils.getReadingTime(liveWordCount, strings.minRead)}",
+                fontSize = 12.sp, color = colors.textMuted)
+            Text("${strings.modified} ${TextFormatUtils.formatDate(note.updatedAt)}", fontSize = 12.sp, color = colors.textMuted)
+        }
         }
     }
 
@@ -856,7 +714,7 @@ fun NoteEditorScreen(
                     NoteColorHelper.getPalette(isLight).forEach { hex ->
                         val swatch = Color(android.graphics.Color.parseColor(hex))
                         Box(
-                            modifier = Modifier.size(34.dp).clip(CircleShape).background(swatch)
+                            modifier = Modifier.size(48.dp).clip(CircleShape).background(swatch)
                                 .border(if (noteColor.equals(hex, true)) 2.dp else 1.dp, if (noteColor.equals(hex, true)) colors.accent else colors.borderColor, CircleShape)
                                 .clickable {
                                     noteColor = hex
@@ -881,7 +739,14 @@ fun NoteEditorScreen(
         note = note,
         revisions = revisions,
         onDismiss = { showRevisionsDialog = false },
-        onRestoreRevision = onRestoreRevision
+        onRestoreRevision = { rev ->
+            title = rev.title
+            draftContent = rev.content
+            wysiwygState.setContent(rev.content, primaryTextColorInt, accentColorInt, mutedColorInt, codeBgColorInt, density.density)
+            liveWordCount = TextFormatUtils.getWordCount(rev.content)
+            liveCharCount = TextFormatUtils.getCharCount(rev.content)
+            onRestoreRevision(rev)
+        }
     )
 
     // Attachments Sheet
@@ -911,8 +776,8 @@ fun NoteEditorScreen(
                     if (selectionText.isNotBlank()) {
                         Text(
                             text = "«${selectionText.take(60)}»",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             color = colors.accent
                         )
                     }
@@ -1043,50 +908,11 @@ fun NoteEditorScreen(
         }
     )
 
-    // Folder Picker Dialog
-    if (showFolderMenu) {
-        AlertDialog(
-            onDismissRequest = { showFolderMenu = false },
-            title = { Text(strings.folders, color = colors.textPrimary) },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = strings.noFolder,
-                        color = colors.accent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                selectedFolderId = null
-                                onSaveNote(currentNoteState())
-                                showFolderMenu = false
-                            }
-                            .padding(vertical = 10.dp)
-                    )
-                    folders.forEach { f ->
-                        Text(
-                            text = f.name,
-                            color = colors.textPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedFolderId = f.id
-                                    onSaveNote(currentNoteState())
-                                    showFolderMenu = false
-                                }
-                                .padding(vertical = 10.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showFolderMenu = false }) {
-                    Text(strings.cancel, color = colors.textSecondary)
-                }
-            },
-            containerColor = colors.bgElevated
-        )
-    }
+    MoveFolderDialog(showFolderMenu, selectedFolderId, folders, { folderId ->
+        selectedFolderId = folderId
+        onSaveNote(currentNoteState())
+        showFolderMenu = false
+    }, { showFolderMenu = false })
 
     // Tag assignment dialog
     if (showTagDialog) {
@@ -1098,7 +924,7 @@ fun NoteEditorScreen(
                 if (tags.isEmpty()) {
                     Text(strings.noTagsYet, color = colors.textSecondary)
                 } else {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         tags.forEach { t ->
                             val isChecked = currentTags.contains(t.id)
                             Row(
@@ -1154,27 +980,11 @@ fun EditorToolbarButton(
     onClick: () -> Unit
 ) {
     val colors = LocalTumbaColors.current
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = colors.bgElevated,
-        modifier = Modifier
-            .padding(horizontal = 2.dp)
-            .clickable { onClick() }
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = colors.textPrimary,
-                fontSize = 11.sp
-            )
-        )
+    TextButton(onClick = onClick, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+        Text(label, fontSize = 14.sp, color = colors.textPrimary, fontWeight = FontWeight.Bold)
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+@Composable
+private fun showSmallViewport(): Boolean =
+    androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 650

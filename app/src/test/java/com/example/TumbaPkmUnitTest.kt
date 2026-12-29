@@ -8,6 +8,9 @@ import com.example.data.model.NoteLink
 import com.example.data.model.NoteTemplate
 import com.example.data.model.Tag
 import com.example.utils.TextFormatUtils
+import com.example.ui.screens.folderOrder
+import com.example.ui.theme.UkrainianStrings
+import com.example.ui.theme.noteCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -85,7 +88,7 @@ class TumbaPkmUnitTest {
 
         val backup = BackupData(
             version = "2.0.0",
-            notes = listOf(note),
+            notes = listOf(note, Note("n-2", "Target Note", "")),
             folders = listOf(folder),
             tags = listOf(tag),
             noteTags = listOf(Pair("n-1", "t-1")),
@@ -104,7 +107,7 @@ class TumbaPkmUnitTest {
         val parsed = TextFormatUtils.parseBackupJson(json)
 
         assertEquals("2.0.0", parsed.version)
-        assertEquals(1, parsed.notes.size)
+        assertEquals(2, parsed.notes.size)
         assertEquals("Test Note", parsed.notes[0].title)
         assertEquals("#262A33", parsed.notes[0].color)
         assertEquals(1, parsed.folders.size)
@@ -113,9 +116,23 @@ class TumbaPkmUnitTest {
         assertEquals(1, parsed.links.size)
         assertEquals("dim", parsed.settings.theme)
         assertEquals("uk", parsed.settings.language)
-        assertEquals("Alex", parsed.settings.profileNickname)
-        assertEquals("/data/user_avatar.jpg", parsed.settings.profileAvatarPath)
+        assertFalse(json.contains("Alex"))
+        assertFalse(json.contains("user_avatar.jpg"))
         assertFalse(parsed.settings.isGridView)
+    }
+
+    @Test
+    fun folderSortKeepsPinsAndUsesLiveCounts() {
+        val folders = listOf(Folder("z","Я",isPinned = true), Folder("a","А",createdAt = 3),
+            Folder("b","Б",createdAt = 1), Folder("c","В",createdAt = 2))
+        val counts = mapOf<String?, Int>("c" to 2, "b" to 3, "a" to 1, null to 10)
+        fun order(key: String) = folders.sortedWith(folderOrder(key,counts)).map { it.id }
+        assertEquals(listOf("z","a","b","c"), order("name"))
+        assertEquals(listOf("z","a","c","b"), order("newest"))
+        assertEquals(listOf("z","b","c","a"), order("count"))
+        assertEquals("21 нотатка", UkrainianStrings.noteCount(21))
+        assertEquals("12 нотаток", UkrainianStrings.noteCount(12))
+        assertEquals("24 нотатки", UkrainianStrings.noteCount(24))
     }
 
     @Test

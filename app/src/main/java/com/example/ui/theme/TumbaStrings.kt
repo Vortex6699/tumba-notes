@@ -25,7 +25,7 @@ interface TumbaStrings {
     val newTag: String
     val quickSearch: String
     val settingsAndData: String
-    // 1.2.3 minimal settings
+    // 1.3.0 minimal settings
     val settingsTitle: String
     val settingsSubtitle: String
     val appearanceSection: String
@@ -310,7 +310,7 @@ val UkrainianStrings: TumbaStrings = object : TumbaStrings {
     override val favorites = "Обране"
     override val settings = "Налаштування"
     override val allNotes = "Усі нотатки"
-    override val recentNotes = "Нещодавні нотатки"
+    override val recentNotes = "Останні нотатки"
     override val noteHistory = "Історія нотаток"
     override val yesterday = "Вчора"
     override val archive = "Архів"
@@ -363,7 +363,7 @@ val UkrainianStrings: TumbaStrings = object : TumbaStrings {
     override val sortCreatedNewest = "Створені (найновіші)"
     override val sortTitleAz = "За назвою (А-Я)"
     override val emptyTrash = "Очистити кошик"
-    override val pinned = "ЗАКРІПЛЕНІ"
+    override val pinned = "Закріплені"
     override val allNotesUpper = "УСІ НОТАТКИ"
     override val noNotesFound = "Нотаток не знайдено"
     override val tryAnotherKeyword = "Спробуйте інше ключове слово"
@@ -380,8 +380,8 @@ val UkrainianStrings: TumbaStrings = object : TumbaStrings {
 
     override val noNoteSelected = "Нотатка не вибрана"
     override val untitledPlaceholder = "Нотатка без назви..."
-    override val editorPlaceholder = "Почніть писати нотатку...\nВведіть / для виклику швидких команд або [[ для посилання."
-    override val noFolder = "(Без папки)"
+    override val editorPlaceholder = "Почніть писати нотатку..."
+    override val noFolder = "Без папки"
     override val assignTags = "Призначити теги"
     override val noTagsYet = "Тегів ще немає. Створіть у вкладці «Папки»."
     override val saved = "Збережено"
@@ -521,16 +521,16 @@ val UkrainianStrings: TumbaStrings = object : TumbaStrings {
     override val clear = "Очистити"
     override val autosaveInterval = "ІНТЕРВАЛ АВТОЗБЕРЕЖЕННЯ"
     override val exportJsonBackup = "ЕКСПОРТ РЕЗЕРВНОЇ КОПІЇ JSON"
-    override val exportSafButton = "Зберегти файл на пристрій (SAF)"
+    override val exportSafButton = "Створити резервну копію"
     override val exportDesc = "Створює повний JSON-зліпок усіх нотаток, папок, тегів, шаблонів, зв'язків та налаштувань."
     override val copyJson = "Копіювати JSON"
     override val shareFile = "Поділитися файлом"
     override val importRestoreBackup = "ІМПОРТ ТА ВІДНОВЛЕННЯ"
-    override val importSafButton = "Відкрити файл з пристрою (SAF)"
+    override val importSafButton = "Відновити з резервної копії"
     override val importDesc = "Виберіть файл або вставте JSON нижче для відновлення структури нотаток."
     override val pasteJsonPlaceholder = "Вставте резервний JSON сюди..."
-    override val mergeWithExisting = "Об'єднати з наявними"
-    override val replaceDatabase = "Замінити базу даних"
+    override val mergeWithExisting = "Об’єднати"
+    override val replaceDatabase = "Замінити"
     override val restoreDatabase = "Відновити базу даних"
     override val storageFootprint = "ВИКОРИСТАННЯ ПАМ'ЯТІ"
     override val totalNotesUpper = "ВСЬОГО НОТАТОК"
@@ -680,7 +680,7 @@ val EnglishStrings: TumbaStrings = object : TumbaStrings {
 
     override val noNoteSelected = "No note selected"
     override val untitledPlaceholder = "Untitled Note..."
-    override val editorPlaceholder = "Start writing markdown or notes...\nType / for quick commands or [[ for internal links."
+    override val editorPlaceholder = "Start writing markdown or notes..."
     override val noFolder = "(No Folder)"
     override val assignTags = "Assign Tags"
     override val noTagsYet = "No tags created yet. Create some in the Folders tab."
@@ -980,7 +980,7 @@ val RussianStrings: TumbaStrings = object : TumbaStrings {
 
     override val noNoteSelected = "Заметка не выбрана"
     override val untitledPlaceholder = "Заметка без названия..."
-    override val editorPlaceholder = "Начните писать заметку...\nВведите / для быстрых команд или [[ для связывания заметок."
+    override val editorPlaceholder = "Начните писать заметку..."
     override val noFolder = "(Без папки)"
     override val assignTags = "Назначить теги"
     override val noTagsYet = "Тегов ещё нет. Создайте во вкладке «Папки»."
@@ -1212,4 +1212,21 @@ fun getStringsForLanguage(lang: String): TumbaStrings {
 
 val LocalTumbaStrings = staticCompositionLocalOf {
     UkrainianStrings
+}
+
+fun TumbaStrings.local(uk: String, en: String, ru: String) = when (this) {
+    EnglishStrings -> en
+    RussianStrings -> ru
+    else -> uk
+}
+
+fun TumbaStrings.noteCount(n: Int): String {
+    val form = when {
+        n % 100 in 11..14 -> 2
+        n % 10 == 1 -> 0
+        n % 10 in 2..4 -> 1
+        else -> 2
+    }
+    return "$n " + local(listOf("нотатка", "нотатки", "нотаток")[form],
+        if (n == 1) "note" else "notes", listOf("заметка", "заметки", "заметок")[form])
 }

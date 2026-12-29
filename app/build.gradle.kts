@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.tumbanotes.kxptz"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.2.3"
+    versionCode = 4
+    versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -48,7 +48,9 @@ android {
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      signingConfig = signingConfigs.getByName(
+        if (rootProject.file("debug.keystore").isFile) "debugConfig" else "debug"
+      )
     }
   }
   compileOptions {

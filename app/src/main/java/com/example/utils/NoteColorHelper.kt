@@ -1,79 +1,18 @@
 package com.example.utils
 
 import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.*
 
 object NoteColorHelper {
-
-    // Crisp, modern light pastel palette inspired by Google Keep & Apple Notes
-    val LIGHT_PALETTE = listOf(
-        "#FFFFFF", // Pure White
-        "#FCE8E6", // Coral Rose
-        "#FEF7E0", // Amber Yellow
-        "#E6F4EA", // Sage Green
-        "#E2F2E9", // Mint Teal
-        "#E8F0FE", // Sky Blue
-        "#F3E8FD", // Lavender Purple
-        "#F1F3F4"  // Chalk Gray
-    )
-
-    // Deep graphite palette for dark mode
-    val DARK_PALETTE = listOf(
-        "#202124", // Default Dark Graphite
-        "#33242A", // Muted Wine / Coral
-        "#332B21", // Warm Bronze / Amber
-        "#232F2A", // Forest Pine / Sage
-        "#203033", // Dark Teal / Mint
-        "#262A33", // Slate Blue / Sky
-        "#292535", // Deep Iris / Lavender
-        "#2A2B2E"  // Charcoal / Chalk
-    )
-
-    // Two-way mapping so notes look great whether in light or dark theme
-    private val darkToLightMap = mapOf(
-        "#202124" to "#FFFFFF",
-        "#33242A" to "#FCE8E6",
-        "#332B21" to "#FEF7E0",
-        "#232F2A" to "#E6F4EA",
-        "#203033" to "#E2F2E9",
-        "#262A33" to "#E8F0FE",
-        "#292535" to "#F3E8FD",
-        "#2A2B2E" to "#F1F3F4"
-    )
-
-    private val lightToDarkMap = darkToLightMap.entries.associate { (k, v) -> v.lowercase() to k }
-
+    val tones = listOf("#0D0D0D", "#171717", "#202020", "#292929")
+    val labels = listOf("#FFFFFF", "#A3A3A3", "#737373", "#292929")
+    fun getPalette(isLight: Boolean) = if (isLight) listOf("#FFFFFF", "#F5F5F5", "#EAEAEA", "#D4D4D4") else tones
     fun getEffectiveNoteBg(rawColor: String, isLight: Boolean, defaultCardBg: Color): Color {
-        val trimmed = rawColor.trim()
-        if (trimmed.isEmpty()) return defaultCardBg
-
-        val upper = trimmed.uppercase()
-        val mappedHex = if (isLight) {
-            darkToLightMap[upper] ?: trimmed
-        } else {
-            lightToDarkMap[trimmed.lowercase()] ?: trimmed
-        }
-
-        return runCatching { Color(android.graphics.Color.parseColor(mappedHex)) }
-            .getOrDefault(defaultCardBg)
+        val palette = getPalette(isLight)
+        return if (rawColor.uppercase() in palette) Color(android.graphics.Color.parseColor(rawColor)) else defaultCardBg
     }
-
-    fun getPalette(isLight: Boolean): List<String> = if (isLight) LIGHT_PALETTE else DARK_PALETTE
-
-    fun getTextColorForBackground(bgColor: Color): Color {
-        val luminance = 0.2126f * bgColor.red + 0.7152f * bgColor.green + 0.0722f * bgColor.blue
-        return if (luminance > 0.45f) {
-            Color(0xFF14171A) // High contrast dark charcoal
-        } else {
-            Color(0xFFF1F1F1) // High contrast light text
-        }
-    }
-
-    fun getSecondaryTextColorForBackground(bgColor: Color): Color {
-        val luminance = 0.2126f * bgColor.red + 0.7152f * bgColor.green + 0.0722f * bgColor.blue
-        return if (luminance > 0.45f) {
-            Color(0xFF535862) // Crisp medium gray
-        } else {
-            Color(0xFF9AA0A6) // Crisp light gray
-        }
-    }
+    fun label(rawColor: String, fallback: Color): Color =
+        if (rawColor.uppercase() in labels.take(3)) Color(android.graphics.Color.parseColor(rawColor)) else fallback
+    fun getTextColorForBackground(bgColor: Color) = if (bgColor.red > 0.5f) LightTextPrimary else DarkTextPrimary
+    fun getSecondaryTextColorForBackground(bgColor: Color) = if (bgColor.red > 0.5f) LightTextSecondary else DarkTextSecondary
 }

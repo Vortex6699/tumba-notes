@@ -1,4 +1,9 @@
 package com.example.ui.screens
+import com.example.ui.theme.local
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 
 import android.content.Context
 import android.content.Intent
@@ -104,7 +109,7 @@ fun AttachmentsSheet(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textSecondary)
+                        Icon(Icons.Default.Close, contentDescription = strings.back, tint = colors.textSecondary)
                     }
                 }
 
@@ -122,7 +127,7 @@ fun AttachmentsSheet(
                                 Icons.Default.AttachFile,
                                 contentDescription = null,
                                 tint = colors.textSecondary.copy(alpha = 0.5f),
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -139,7 +144,7 @@ fun AttachmentsSheet(
                         items(attachments, key = { it.id }) { att ->
                             AttachmentItem(
                                 attachment = att,
-                                onOpen = { openFileWithIntent(context, att) },
+                                onOpen = { openFileWithIntent(context, att, strings) },
                                 onDelete = { onDeleteAttachment(att) }
                             )
                         }
@@ -156,7 +161,7 @@ fun AttachmentsSheet(
                         containerColor = colors.accent,
                         contentColor = colors.background
                     ),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -174,13 +179,14 @@ fun AttachmentItem(
     onDelete: () -> Unit
 ) {
     val colors = LocalTumbaColors.current
+    val strings = LocalTumbaStrings.current
     val isImage = attachment.mimeType.startsWith("image/")
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpen() },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
         border = CardDefaults.outlinedCardBorder().copy(
             brush = androidx.compose.ui.graphics.SolidColor(colors.border)
@@ -200,13 +206,13 @@ fun AttachmentItem(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(16.dp))
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(46.dp)
-                        .background(colors.background, RoundedCornerShape(6.dp)),
+                        .background(colors.background, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -237,12 +243,12 @@ fun AttachmentItem(
                 )
             }
 
-            IconButton(onClick = onOpen, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onOpen, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.local("Відкрити", "Open", "Открыть"), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
             }
 
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Delete, contentDescription = strings.local("Видалити", "Delete", "Удалить"), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -256,10 +262,10 @@ fun getAttachmentIcon(mimeType: String): ImageVector {
     }
 }
 
-fun openFileWithIntent(context: Context, attachment: Attachment) {
+fun openFileWithIntent(context: Context, attachment: Attachment, strings: com.example.ui.theme.TumbaStrings) {
     try {
         val file = File(attachment.localPath)
-        if (!file.exists()) return
+        require(file.isFile)
 
         val uri = FileProvider.getUriForFile(
             context,
@@ -272,8 +278,8 @@ fun openFileWithIntent(context: Context, attachment: Attachment) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "Open with"))
+        context.startActivity(Intent.createChooser(intent, strings.attachments))
     } catch (e: Exception) {
-        e.printStackTrace()
+        android.widget.Toast.makeText(context, strings.local("Не вдалося відкрити файл.", "Cannot open file.", "Не удалось открыть файл."), android.widget.Toast.LENGTH_SHORT).show()
     }
 }

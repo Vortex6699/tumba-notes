@@ -23,6 +23,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 object RichTextConverter {
+    private class FenceSpan : TypefaceSpan("monospace")
 
     const val CHECKBOX_UNCHECKED = "☐ "
     const val CHECKBOX_CHECKED = "☑ "
@@ -33,15 +34,16 @@ object RichTextConverter {
      */
     fun fromFormattedString(
         rawContent: String,
-        textColor: Int = Color.parseColor("#F1F1F1"),
-        accentColor: Int = Color.parseColor("#B7B9BE"),
-        mutedColor: Int = Color.parseColor("#92959B"),
-        codeBgColor: Int = Color.parseColor("#26282C"),
+        textColor: Int = Color.parseColor("#FFFFFF"),
+        accentColor: Int = Color.parseColor("#FFFFFF"),
+        mutedColor: Int = Color.parseColor("#A3A3A3"),
+        codeBgColor: Int = Color.parseColor("#292929"),
         density: Float = 1f
     ): SpannableStringBuilder {
         val ssb = SpannableStringBuilder()
         if (rawContent.isBlank()) return ssb
 
+        var fenced = false
         val lines = rawContent.lines()
         for (lineIdx in lines.indices) {
             val line = lines[lineIdx]
@@ -49,6 +51,15 @@ object RichTextConverter {
 
             val trimmed = line.trimStart()
             when {
+                // Preserve the literal fence, indentation and code when editing surrounding prose.
+                fenced || trimmed.startsWith("```") -> {
+                    if (trimmed.startsWith("```")) fenced = !fenced
+                    ssb.append(line)
+                    if (line.isNotEmpty()) {
+                        ssb.setSpan(FenceSpan(), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        ssb.setSpan(BackgroundColorSpan(codeBgColor), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
                 // H1 Heading
                 trimmed.startsWith("# ") -> {
                     val text = trimmed.removePrefix("# ")
@@ -128,16 +139,6 @@ object RichTextConverter {
                     val text = trimmed.removePrefix(prefix)
                     ssb.append(prefix)
                     parseInlineMarkdown(text, ssb, accentColor, codeBgColor)
-                }
-                // Code fence
-                trimmed.startsWith("```") -> {
-                    val text = trimmed.removePrefix("```").trim()
-                    if (text.isNotEmpty()) {
-                        ssb.append(text)
-                        val lineEnd = ssb.length
-                        ssb.setSpan(TypefaceSpan("monospace"), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        ssb.setSpan(BackgroundColorSpan(codeBgColor), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    }
                 }
                 // Divider
                 trimmed == "---" || trimmed == "***" -> {
@@ -301,6 +302,7 @@ object RichTextConverter {
             val isBullet = bulletSpans.isNotEmpty()
 
             val linePrefix = when {
+                line.isEmpty() -> ""
                 maxRelativeSize >= 1.4f -> "# "
                 maxRelativeSize >= 1.25f -> "## "
                 maxRelativeSize > 1.05f -> "### "
@@ -332,7 +334,7 @@ object RichTextConverter {
                 // Only drop the marker when the block style above already represents it.
                 val markerLength = if (linePrefix.isNotEmpty()) rawMarker.length else 0
                 val contentStart = (lineStart + markerLength).coerceAtMost(lineEnd)
-                sb.append(linePrefix).append(serializeInlineSpans(spanned, contentStart, lineEnd))
+                sb.append(linePrefix).append(serializeInlineSpans(spanned, contentStart, lineEnd, maxRelativeSize > 1.05f, isQuote))
             }
 
             if (lineIdx < lines.size - 1) {
@@ -344,18 +346,20 @@ object RichTextConverter {
         return sb.toString()
     }
 
-    private fun serializeInlineSpans(spanned: Spanned, lineStart: Int, lineEnd: Int): String {
+    private fun serializeInlineSpans(spanned: Spanned, lineStart: Int, lineEnd: Int, heading: Boolean, quote: Boolean): String {
         if (lineStart >= lineEnd) return ""
 
         val lineText = spanned.subSequence(lineStart, lineEnd).toString()
         if (lineText.isEmpty()) return ""
 
         // Collect inline ranges for bold, italic, strikethrough, links
-        val styles = spanned.getSpans(lineStart, lineEnd, StyleSpan::class.java)
+        val styles = spanned.getSpans(lineStart, lineEnd, StyleSpan::class.java).filterNot {
+            (heading && it.style == Typeface.BOLD) || (quote && it.style == Typeface.ITALIC)
+        }
         val strikes = spanned.getSpans(lineStart, lineEnd, StrikethroughSpan::class.java)
             .filterNot { it is ChecklistStrikeSpan }
         val urls = spanned.getSpans(lineStart, lineEnd, URLSpan::class.java)
-        val codes = spanned.getSpans(lineStart, lineEnd, TypefaceSpan::class.java).filter { it.family == "monospace" }
+        val codes = spanned.getSpans(lineStart, lineEnd, TypefaceSpan::class.java).filter { it.family == "monospace" && it !is FenceSpan }
 
         // If no inline spans, return raw line text
         if (styles.isEmpty() && strikes.isEmpty() && urls.isEmpty() && codes.isEmpty()) {
@@ -365,28 +369,28 @@ object RichTextConverter {
         val sb = StringBuilder()
         var charIdx = lineStart
 
+        val activeBold = styles.filter { it.style == Typeface.BOLD }
+        val activeItalic = styles.filter { it.style == Typeface.ITALIC }
         while (charIdx < lineEnd) {
             val localChar = spanned[charIdx]
 
             // Check if bold begins here
-            val activeBold = styles.filter { it.style == Typeface.BOLD }
-            val boldStarts = activeBold.any { spanned.getSpanStart(it) == charIdx }
-            val boldEnds = activeBold.any { spanned.getSpanEnd(it) == charIdx }
 
-            val activeItalic = styles.filter { it.style == Typeface.ITALIC }
+            val boldStarts = activeBold.any { spanned.getSpanStart(it) == charIdx }
+            val boldEnds = activeBold.any { spanned.getSpanEnd(it) == charIdx + 1 }
+
+
             val italicStarts = activeItalic.any { spanned.getSpanStart(it) == charIdx }
-            val italicEnds = activeItalic.any { spanned.getSpanEnd(it) == charIdx }
+            val italicEnds = activeItalic.any { spanned.getSpanEnd(it) == charIdx + 1 }
 
             val strikeStarts = strikes.any { spanned.getSpanStart(it) == charIdx }
-            val strikeEnds = strikes.any { spanned.getSpanEnd(it) == charIdx }
+            val strikeEnds = strikes.any { spanned.getSpanEnd(it) == charIdx + 1 }
 
             val codeStarts = codes.any { spanned.getSpanStart(it) == charIdx }
-            val codeEnds = codes.any { spanned.getSpanEnd(it) == charIdx }
+            val codeEnds = codes.any { spanned.getSpanEnd(it) == charIdx + 1 }
 
             val activeUrl = urls.firstOrNull { spanned.getSpanStart(it) <= charIdx && charIdx < spanned.getSpanEnd(it) }
-            val urlStarts = activeUrl != null && spanned.getSpanStart(activeUrl) == charIdx
-
-            if (urlStarts && activeUrl != null) {
+            if (activeUrl != null && spanned.getSpanStart(activeUrl) == charIdx) {
                 val uStart = max(lineStart, spanned.getSpanStart(activeUrl))
                 val uEnd = min(lineEnd, spanned.getSpanEnd(activeUrl))
                 val uText = spanned.subSequence(uStart, uEnd).toString()

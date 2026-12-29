@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -43,7 +47,7 @@ fun ConfirmDialog(
         title = {
             Text(
                 text = title,
-                fontSize = 16.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.textPrimary
             )
@@ -51,9 +55,10 @@ fun ConfirmDialog(
         text = {
             Text(
                 text = message,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 fontSize = 13.sp,
                 color = colors.textSecondary,
-                lineHeight = 18.sp
+                lineHeight = 21.sp
             )
         },
         confirmButton = {
@@ -65,12 +70,12 @@ fun ConfirmDialog(
                 ),
                 modifier = Modifier.testTag("confirm_dialog_action_button")
             ) {
-                Text(confirmLabel ?: strings.confirm, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(confirmLabel ?: strings.confirm, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onCancel) {
-                Text(strings.cancel, color = colors.textSecondary, fontSize = 12.sp)
+                Text(strings.cancel, color = colors.textSecondary, fontSize = 14.sp)
             }
         },
         containerColor = colors.bgCard

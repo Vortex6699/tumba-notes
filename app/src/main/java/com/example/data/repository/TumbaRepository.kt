@@ -15,7 +15,6 @@ import com.example.data.local.TemplateEntity
 import com.example.data.local.TumbaDatabase
 import com.example.data.model.AppSettings
 import com.example.data.model.Attachment
-import com.example.data.model.BackupData
 import com.example.data.model.Folder
 import com.example.data.model.JournalEntry
 import com.example.data.model.Note
@@ -79,8 +78,13 @@ class TumbaRepository(private val db: TumbaDatabase) {
     }
 
     val allSettings: Flow<AppSettings> = db.settingDao().getAllSettings().map { list ->
+        settingsOf(list)
+    }
+
+    internal fun settingsOf(list: List<SettingEntity>): AppSettings {
         val settingsMap = list.associate { it.key to it.value }
-        AppSettings(
+        return AppSettings(
+            folderSort = settingsMap["folderSort"] ?: "name",
             theme = settingsMap["theme"] ?: "dark",
             accent = settingsMap["accent"] ?: "silver",
             compactMode = settingsMap["compactMode"]?.toBooleanStrictOrNull() ?: false,
@@ -192,7 +196,7 @@ class TumbaRepository(private val db: TumbaDatabase) {
         note
     }
 
-    suspend fun saveNote(note: Note, createRevision: Boolean = false, label: String = "Auto Save") = withContext(Dispatchers.IO) {
+    suspend fun saveNote(note: Note, createRevision: Boolean = false, label: String = "Auto Save") = db.withTransaction {
         val now = System.currentTimeMillis()
         val toSave = note.copy(updatedAt = now)
         db.noteDao().insertNote(NoteEntity.fromDomain(toSave))
@@ -287,13 +291,21 @@ class TumbaRepository(private val db: TumbaDatabase) {
         createNote(initialTitle = title.trim(), initialContent = "")
     }
 
-    suspend fun toggleFavorite(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    // Only editor-owned fields are written. A delayed save cannot undo pin, star, trash or alarms.
+    suspend fun saveDraft(draft: Note) = db.withTransaction {
+        val current = db.noteDao().getNoteById(draft.id)?.toDomain() ?: return@withTransaction
+        val next = current.copy(title = draft.title, content = draft.content, color = draft.color,
+            folderId = draft.folderId?.takeIf { id -> db.folderDao().getAllFoldersOnce().any { it.id == id } })
+        if (next != current) saveNote(next)
+    }
+
+    suspend fun toggleFavorite(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(isFavorite = !note.isFavorite))
     }
 
-    suspend fun togglePin(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun togglePin(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(isPinned = !note.isPinned))
     }
 
@@ -319,18 +331,18 @@ class TumbaRepository(private val db: TumbaDatabase) {
         duplicated
     }
 
-    suspend fun archiveNote(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun archiveNote(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(isArchived = true, isPinned = false))
     }
 
-    suspend fun unarchiveNote(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun unarchiveNote(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(isArchived = false))
     }
 
-    suspend fun trashNote(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun trashNote(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(
             note.copy(
                 inTrash = true,
@@ -340,13 +352,14 @@ class TumbaRepository(private val db: TumbaDatabase) {
         )
     }
 
-    suspend fun restoreNote(noteId: String) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun restoreNote(noteId: String) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(inTrash = false, trashedAt = null))
     }
 
     suspend fun permanentDeleteNote(noteId: String) = withContext(Dispatchers.IO) {
         db.withTransaction {
+            db.journalDao().deleteForNote(noteId)
             db.noteDao().deleteNoteById(noteId)
             db.noteTagDao().deleteByNoteId(noteId)
             db.linkDao().deleteLinksForNote(noteId)
@@ -362,6 +375,7 @@ class TumbaRepository(private val db: TumbaDatabase) {
                 db.noteDao().deleteNotesByIds(ids)
                 db.noteTagDao().deleteByNoteIds(ids)
                 ids.forEach { noteId ->
+                    db.journalDao().deleteForNote(noteId)
                     db.linkDao().deleteLinksForNote(noteId)
                     db.noteRevisionDao().deleteRevisionsForNote(noteId)
                     db.attachmentDao().deleteAttachmentsForNote(noteId)
@@ -370,40 +384,39 @@ class TumbaRepository(private val db: TumbaDatabase) {
         }
     }
 
-    suspend fun moveNoteToFolder(noteId: String, folderId: String?) = withContext(Dispatchers.IO) {
-        val note = db.noteDao().getNoteById(noteId) ?: return@withContext
+    suspend fun moveNoteToFolder(noteId: String, folderId: String?) = db.withTransaction {
+        val note = db.noteDao().getNoteById(noteId) ?: return@withTransaction
         db.noteDao().insertNote(note.copy(folderId = folderId))
     }
 
+    suspend fun toggleFolderPin(id: String) = db.folderDao().togglePin(id)
+
     suspend fun saveFolder(folder: Folder) = withContext(Dispatchers.IO) {
         val id = folder.id.ifBlank { "folder-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(6)}" }
-        db.folderDao().insertFolder(FolderEntity.fromDomain(folder.copy(id = id)))
+        db.withTransaction {
+            val all = db.folderDao().getAllFoldersOnce().associateBy { it.id }
+            var parent = folder.parentId
+            val visited = mutableSetOf(id)
+            while (parent != null) {
+                if (!visited.add(parent) || parent !in all || visited.size > 129) return@withTransaction
+                parent = all[parent]?.parentId
+            }
+            val old = all[id]
+            db.folderDao().insertFolder(FolderEntity.fromDomain(folder.copy(
+                id = id, createdAt = old?.createdAt ?: folder.createdAt, isPinned = old?.isPinned ?: folder.isPinned
+            )))
+        }
     }
 
     suspend fun deleteFolder(folderId: String) = withContext(Dispatchers.IO) {
-        val allFolders = db.folderDao().getAllFoldersOnce()
-        val childIds = getAllChildFolderIds(folderId, allFolders)
-        val allIds = listOf(folderId) + childIds
-
-        // Move the notes out of the removed folders and drop the folders atomically, so a
-        // failure can never leave notes pointing at folders that no longer exist.
+        // Lift children one level, keeping their own notes and hierarchy intact.
         db.withTransaction {
-            db.noteDao().resetFolderForNotes(allIds)
-            db.folderDao().deleteFoldersByIds(allIds)
+            val all = db.folderDao().getAllFoldersOnce()
+            val parent = all.firstOrNull { it.id == folderId }?.parentId
+            all.filter { it.parentId == folderId }.forEach { db.folderDao().insertFolder(it.copy(parentId = parent)) }
+            db.noteDao().resetFolderForNotes(listOf(folderId))
+            db.folderDao().deleteFolderById(folderId)
         }
-    }
-
-    private fun getAllChildFolderIds(parentId: String, allFolders: List<FolderEntity>): List<String> {
-        val result = mutableListOf<String>()
-        val queue = ArrayDeque<String>()
-        queue.add(parentId)
-        while (queue.isNotEmpty()) {
-            val current = queue.removeFirst()
-            val children = allFolders.filter { it.parentId == current }.map { it.id }
-            result.addAll(children)
-            queue.addAll(children)
-        }
-        return result
     }
 
     suspend fun saveTag(tag: Tag) = withContext(Dispatchers.IO) {
@@ -412,15 +425,16 @@ class TumbaRepository(private val db: TumbaDatabase) {
     }
 
     suspend fun deleteTag(tagId: String) = withContext(Dispatchers.IO) {
-        db.tagDao().deleteTagById(tagId)
-        db.noteTagDao().deleteByTagId(tagId)
+        db.withTransaction {
+            db.noteTagDao().deleteByTagId(tagId)
+            db.tagDao().deleteTagById(tagId)
+        }
     }
 
     suspend fun setNoteTags(noteId: String, tagIds: List<String>) = withContext(Dispatchers.IO) {
-        db.noteTagDao().deleteByNoteId(noteId)
-        val refs = tagIds.map { NoteTagEntity(noteId = noteId, tagId = it) }
-        if (refs.isNotEmpty()) {
-            db.noteTagDao().insertNoteTags(refs)
+        db.withTransaction {
+            db.noteTagDao().deleteByNoteId(noteId)
+            db.noteTagDao().insertNoteTags(tagIds.distinct().map { NoteTagEntity(noteId, it) })
         }
     }
 
@@ -585,71 +599,5 @@ class TumbaRepository(private val db: TumbaDatabase) {
         db.attachmentDao().clearAll()
         db.journalDao().clearAll()
         db.searchHistoryDao().clearHistory()
-    }
-
-    suspend fun importBackup(backup: BackupData, mode: String) = withContext(Dispatchers.IO) {
-        db.withTransaction {
-            if (mode == "replace") {
-                clearAllTables()
-            }
-            // Folders
-            db.folderDao().insertFolders(backup.folders.map { FolderEntity.fromDomain(it) })
-            // Tags
-            db.tagDao().insertTags(backup.tags.map { TagEntity.fromDomain(it) })
-            // Notes
-            db.noteDao().insertNotes(backup.notes.map { NoteEntity.fromDomain(it) })
-            // Note tags
-            val noteTags = backup.noteTags.map { NoteTagEntity(it.first, it.second) }
-            db.noteTagDao().insertNoteTags(noteTags)
-
-            // Templates
-            if (backup.templates.isNotEmpty()) {
-                db.templateDao().insertTemplates(backup.templates.map { TemplateEntity.fromDomain(it) })
-            } else {
-                // Ensure default templates exist if backup didn't have them
-                db.templateDao().insertTemplates(TumbaDatabase.getBuiltInTemplates())
-            }
-
-            // Revisions
-            if (backup.noteRevisions.isNotEmpty()) {
-                db.noteRevisionDao().insertRevisions(backup.noteRevisions.map { NoteRevisionEntity.fromDomain(it) })
-            }
-
-            // Links
-            if (backup.links.isNotEmpty()) {
-                db.linkDao().insertLinks(backup.links.map { LinkEntity.fromDomain(it) })
-            }
-
-            // Attachments
-            if (backup.attachments.isNotEmpty()) {
-                db.attachmentDao().insertAttachments(backup.attachments.map { AttachmentEntity.fromDomain(it) })
-            }
-
-            // Journal
-            if (backup.journalEntries.isNotEmpty()) {
-                db.journalDao().insertEntries(backup.journalEntries.map { JournalEntryEntity.fromDomain(it) })
-            }
-
-            // Settings. Written through the DAO directly: saveSetting() switches to the IO
-            // dispatcher, which would break the transaction this import runs in.
-            val settingsDao = db.settingDao()
-            settingsDao.insertSetting(SettingEntity("theme", backup.settings.theme))
-            settingsDao.insertSetting(SettingEntity("accent", backup.settings.accent))
-            settingsDao.insertSetting(SettingEntity("compactMode", backup.settings.compactMode.toString()))
-            settingsDao.insertSetting(SettingEntity("isGridView", backup.settings.isGridView.toString()))
-            settingsDao.insertSetting(SettingEntity("fontSize", backup.settings.fontSize))
-            settingsDao.insertSetting(SettingEntity("defaultSort", backup.settings.defaultSort))
-            settingsDao.insertSetting(SettingEntity("autosaveIntervalMs", backup.settings.autosaveIntervalMs.toString()))
-            settingsDao.insertSetting(SettingEntity("editorFontFamily", backup.settings.editorFontFamily))
-            settingsDao.insertSetting(SettingEntity("language", backup.settings.language))
-            settingsDao.insertSetting(SettingEntity("historyRetentionCount", backup.settings.historyRetentionCount.toString()))
-            backup.settings.defaultTemplateId?.let {
-                settingsDao.insertSetting(SettingEntity("defaultTemplateId", it))
-            }
-            settingsDao.insertSetting(SettingEntity("profileNickname", backup.settings.profileNickname))
-            backup.settings.profileAvatarPath?.let {
-                settingsDao.insertSetting(SettingEntity("profileAvatarPath", it))
-            }
-        }
     }
 }

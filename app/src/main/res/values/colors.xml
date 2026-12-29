@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- TUMBA NOTES 1.2.3 — Minimal Paper palette -->
-    <color name="tumba_background">#FF121212</color>
-    <color name="ic_launcher_background">#FF121212</color>
-    <color name="tumba_accent">#FFD6A56C</color>
-    <color name="tumba_text_primary">#FFE8E4DC</color>
+    <color name="tumba_background">#FF0D0D0D</color>
+    <color name="ic_launcher_background">#FF0D0D0D</color>
+    <color name="tumba_accent">#FFFFFFFF</color>
+    <color name="tumba_text_primary">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -104,7 +108,7 @@ fun ProfileDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -126,7 +130,7 @@ fun ProfileDialog(
                     if (avatarFile != null && avatarFile.exists()) {
                         AsyncImage(
                             model = avatarFile,
-                            contentDescription = "User Avatar",
+                            contentDescription = strings.profile,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -139,7 +143,7 @@ fun ProfileDialog(
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.SansSerif
                         )
                     }
 
@@ -147,14 +151,14 @@ fun ProfileDialog(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(26.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(colors.textPrimary),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "Change photo",
+                            contentDescription = strings.changeAvatar,
                             tint = colors.bgMain,
                             modifier = Modifier.size(15.dp)
                         )
@@ -172,7 +176,7 @@ fun ProfileDialog(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.testTag("profile_pick_photo_button")
                     ) {
                         Icon(
@@ -182,17 +186,17 @@ fun ProfileDialog(
                             tint = colors.accent
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.changeAvatar, fontSize = 11.5.sp, color = colors.textPrimary)
+                        Text(strings.changeAvatar, fontSize = 13.sp, color = colors.textPrimary)
                     }
 
                     if (avatarPath != null) {
                         IconButton(
                             onClick = { avatarPath = null },
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Remove photo",
+                                contentDescription = strings.removeAvatar,
                                 tint = colors.danger,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -204,20 +208,20 @@ fun ProfileDialog(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = strings.nicknameLabel.uppercase(),
-                        fontSize = 10.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = FontFamily.SansSerif,
                         color = colors.textMuted
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = nickname,
                         onValueChange = { nickname = it },
-                        placeholder = { Text("e.g. Alex, Writer, Neo", fontSize = 13.sp, color = colors.textMuted) },
+                        placeholder = { Text(strings.nicknameLabel, fontSize = 13.sp, color = colors.textMuted) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("profile_nickname_input"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = colors.bgElevated,
                             unfocusedContainerColor = colors.bgElevated,
@@ -232,7 +236,7 @@ fun ProfileDialog(
 
                 Text(
                     text = strings.localProfileNotice,
-                    fontSize = 10.5.sp,
+                    fontSize = 13.sp,
                     color = colors.textSecondary,
                     lineHeight = 14.sp
                 )
@@ -248,15 +252,15 @@ fun ProfileDialog(
                     containerColor = colors.accent,
                     contentColor = colors.bgMain
                 ),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.testTag("profile_save_button")
             ) {
-                Text(strings.saveProfile, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(strings.saveProfile, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onClose) {
-                Text(strings.skipProfile, color = colors.textSecondary, fontSize = 12.sp)
+                Text(strings.skipProfile, color = colors.textSecondary, fontSize = 14.sp)
             }
         },
         containerColor = colors.bgCard

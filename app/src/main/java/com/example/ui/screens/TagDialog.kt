@@ -1,4 +1,9 @@
 package com.example.ui.screens
+import com.example.ui.theme.local
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,16 +47,7 @@ import com.example.data.model.Tag
 import com.example.ui.theme.LocalTumbaColors
 import com.example.ui.theme.LocalTumbaStrings
 
-val TAG_COLORS = listOf(
-    "#B7B9BE", // Light Graphite
-    "#92959B", // Medium Gray
-    "#6B6F7A", // Slate
-    "#4A4D53", // Charcoal
-    "#D4AF37", // Muted Gold
-    "#93C5FD", // Ice Blue
-    "#A7F3D0", // Sage
-    "#FCA5A5"  // Dusty Rose
-)
+val TAG_COLORS = com.example.utils.NoteColorHelper.labels.take(3)
 
 @Composable
 fun TagDialog(
@@ -66,7 +62,7 @@ fun TagDialog(
     val strings = LocalTumbaStrings.current
 
     var name by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf("#B7B9BE") }
+    var color by remember { mutableStateOf("#A3A3A3") }
 
     LaunchedEffect(tagToEdit, isOpen) {
         if (tagToEdit != null) {
@@ -74,7 +70,7 @@ fun TagDialog(
             color = tagToEdit.color
         } else {
             name = ""
-            color = "#B7B9BE"
+            color = "#A3A3A3"
         }
     }
 
@@ -90,20 +86,20 @@ fun TagDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column {
-                    Text(strings.tagName, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.tagName, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = { Text("e.g. priority, project-x", fontSize = 12.sp, color = colors.textMuted) },
+                        placeholder = { Text(strings.local("Наприклад, ідеї", "For example, ideas", "Например, идеи"), fontSize = 14.sp, color = colors.textMuted) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("tag_name_input"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = colors.bgElevated,
                             unfocusedContainerColor = colors.bgElevated,
@@ -117,7 +113,7 @@ fun TagDialog(
                 }
 
                 Column {
-                    Text(strings.color, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = colors.textMuted)
+                    Text(strings.color, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif, color = colors.textMuted)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -128,7 +124,7 @@ fun TagDialog(
                             val isSelected = color.equals(cHex, ignoreCase = true)
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .background(c)
                                     .border(if (isSelected) 2.dp else 0.dp, if (isSelected) colors.textPrimary else Color.Transparent, CircleShape)
@@ -153,15 +149,15 @@ fun TagDialog(
                 },
                 enabled = name.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.bgMain),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.testTag("save_tag_confirm_button")
             ) {
-                Text(if (tagToEdit != null) strings.saveTagButton else strings.createTagButton, fontSize = 12.sp)
+                Text(if (tagToEdit != null) strings.saveTagButton else strings.createTagButton, fontSize = 14.sp)
             }
         },
         dismissButton = {
             TextButton(onClick = onClose) {
-                Text(strings.cancel, color = colors.textSecondary, fontSize = 12.sp)
+                Text(strings.cancel, color = colors.textSecondary, fontSize = 14.sp)
             }
         },
         containerColor = colors.bgCard

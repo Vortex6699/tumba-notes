@@ -78,7 +78,8 @@ data class FolderEntity(
     val color: String,
     val icon: String,
     val description: String,
-    val createdAt: Long
+    val createdAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "0") val isPinned: Boolean = false
 ) {
     fun toDomain() = Folder(
         id = id,
@@ -87,7 +88,8 @@ data class FolderEntity(
         color = color,
         icon = icon,
         description = description,
-        createdAt = createdAt
+        createdAt = createdAt,
+        isPinned = isPinned
     )
 
     companion object {
@@ -98,7 +100,8 @@ data class FolderEntity(
             color = folder.color,
             icon = folder.icon,
             description = folder.description,
-            createdAt = folder.createdAt
+            createdAt = folder.createdAt,
+            isPinned = folder.isPinned
         )
     }
 }

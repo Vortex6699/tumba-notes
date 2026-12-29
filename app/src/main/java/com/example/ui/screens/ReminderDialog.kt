@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -40,7 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.TumbaGradientButton
+import com.example.ui.components.TumbaPrimaryButton
 import com.example.ui.theme.LocalTumbaColors
 import com.example.ui.theme.LocalTumbaStrings
 import com.example.utils.TextFormatUtils
@@ -137,25 +141,10 @@ fun ReminderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.bgElevated,
+        containerColor = colors.bgCard,
         shape = RoundedCornerShape(22.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.warmBrush),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.NotificationsActive,
-                        contentDescription = null,
-                        tint = colors.bgMain,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
                         text = strings.reminderTitle,
@@ -166,13 +155,13 @@ fun ReminderDialog(
                     Text(
                         text = strings.reminderSubtitle,
                         color = colors.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 13.sp
                     )
                 }
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = TextFormatUtils.formatReminderDateTime(selected),
                     color = colors.accentWarm,
@@ -199,7 +188,7 @@ fun ReminderDialog(
                 Text(
                     text = strings.reminderQuickPresets,
                     color = colors.textMuted,
-                    fontSize = 10.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -207,23 +196,23 @@ fun ReminderDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(colors.bgCard)
                                 .border(
                                     0.8.dp,
                                     if (selected == time) colors.accent else colors.borderColor,
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(16.dp)
                                 )
-                                .clickable { selected = time }
+                                .clickable { selected = time }.heightIn(min = 48.dp)
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
                                 color = if (selected == time) colors.accent else colors.textSecondary,
-                                fontSize = 10.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
+                                maxLines = 3
                             )
                         }
                     }
@@ -233,13 +222,13 @@ fun ReminderDialog(
                     Text(
                         text = strings.reminderPastTimeWarning,
                         color = colors.danger,
-                        fontSize = 10.5.sp
+                        fontSize = 13.sp
                     )
                 }
             }
         },
         confirmButton = {
-            TumbaGradientButton(
+            TumbaPrimaryButton(
                 text = strings.reminderSave,
                 icon = Icons.Default.NotificationsActive,
                 onClick = {
@@ -260,11 +249,11 @@ fun ReminderDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.reminderRemove, color = colors.danger, fontSize = 12.sp)
+                        Text(strings.reminderRemove, color = colors.danger, fontSize = 14.sp)
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text(strings.cancel, color = colors.textSecondary, fontSize = 12.sp)
+                    Text(strings.cancel, color = colors.textSecondary, fontSize = 14.sp)
                 }
             }
         }
@@ -281,15 +270,15 @@ private fun PickerTile(
     val colors = LocalTumbaColors.current
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(colors.bgCard)
-            .border(0.8.dp, colors.borderColor, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .border(0.8.dp, colors.borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         icon()
         Spacer(modifier = Modifier.width(6.dp))
-        Text(label, color = colors.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

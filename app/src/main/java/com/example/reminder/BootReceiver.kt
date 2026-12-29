@@ -24,7 +24,7 @@ class BootReceiver : BroadcastReceiver() {
                     val notes = db.noteDao().getNotesSync()
                     ReminderScheduler.rescheduleAll(context, notes.map { it.toDomain() })
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    // Do not log notification contents or platform exception messages.
                 } finally {
                     pendingResult.finish()
                 }

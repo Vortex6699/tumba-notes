@@ -33,6 +33,14 @@ class ChecklistRenderingTest {
     }
 
     @Test
+    fun inlineStylesAndFencesSurviveSavingOtherParagraphs() {
+        val raw = "## Заголовок\n\n**текст** та *курсив*, ~~слово~~.\n" +
+            "> Цитата\n`one`\n```kotlin\n    val i = 2 * 3\n\n```\n"
+        val rendered = RichTextConverter.fromFormattedString(raw)
+        assertEquals(raw, RichTextConverter.toFormattedString(rendered))
+    }
+
+    @Test
     fun checklistMarkerHasFixedReplacementWidth() {
         val rendered = RichTextConverter.fromFormattedString("[ ] First line\n    wrapped line")
         val checkbox = rendered.getSpans(0, rendered.length, CheckboxSpan::class.java).single()

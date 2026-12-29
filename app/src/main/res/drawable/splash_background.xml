@@ -2,8 +2,8 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/tumba_background" />
     <item
-        android:width="92dp"
-        android:height="92dp"
-        android:drawable="@drawable/app_logo"
+        android:width="72dp"
+        android:height="72dp"
+        android:drawable="@drawable/tumba_document"
         android:gravity="center" />
 </layer-list>

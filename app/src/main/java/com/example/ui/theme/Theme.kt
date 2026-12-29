@@ -25,9 +25,7 @@ data class TumbaCustomColors(
     val danger: Color,
     val dangerBg: Color,
     val isLight: Boolean = false,
-    /** Kept for source compatibility; the 1.2.3 identity uses one flat brand hue. */
     val accentSecondary: Color = DarkAccent,
-    /** Kept for reminders and time-sensitive accents. */
     val accentWarm: Color = DarkAccent,
     val success: Color = TumbaSuccessDark
 ) {
@@ -36,15 +34,7 @@ data class TumbaCustomColors(
     val panelBackground: Color get() = bgElevated
     val border: Color get() = borderColor
 
-    /** Flat accent brush. The redesign does not use gradients. */
-    val brandBrush: Brush
-        get() = Brush.linearGradient(listOf(accent, accent))
-
-    val warmBrush: Brush
-        get() = Brush.linearGradient(listOf(accentWarm, accentWarm))
-
-    val surfaceWash: Brush
-        get() = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+    val warmBrush: Brush get() = androidx.compose.ui.graphics.SolidColor(accent)
 }
 
 typealias TumbaColors = TumbaCustomColors
@@ -55,13 +45,13 @@ private val DarkColors = TumbaCustomColors(
     bgCard = DarkSurface,
     bgElevated = DarkSurfaceAlt,
     bgHover = DarkSurfaceAlt,
-    borderColor = DarkSurfaceAlt,
+    borderColor = DividerTone,
     textPrimary = DarkTextPrimary,
     textSecondary = DarkTextSecondary,
     textMuted = DarkTextSecondary,
     accent = DarkAccent,
     danger = TumbaDangerDark,
-    dangerBg = Color(0x33C97C6B),
+    dangerBg = TumbaDangerDark.copy(alpha = 0.12f),
     isLight = false,
     accentSecondary = DarkAccent,
     accentWarm = DarkAccent,
@@ -74,13 +64,13 @@ private val LightColors = TumbaCustomColors(
     bgCard = LightSurface,
     bgElevated = LightSurfaceAlt,
     bgHover = LightSurfaceAlt,
-    borderColor = LightSurfaceAlt,
+    borderColor = Color(0xFFD4D4D4),
     textPrimary = LightTextPrimary,
     textSecondary = LightTextSecondary,
     textMuted = LightTextSecondary,
     accent = LightAccent,
     danger = TumbaDangerLight,
-    dangerBg = Color(0x33A4584A),
+    dangerBg = TumbaDangerDark.copy(alpha = 0.12f),
     isLight = true,
     accentSecondary = LightAccent,
     accentWarm = LightAccent,
@@ -172,12 +162,25 @@ fun TumbaTheme(
         )
     }
 
+    val neutral = colorScheme.copy(
+        primaryContainer = palette.bgElevated, onPrimaryContainer = palette.textPrimary,
+        secondaryContainer = palette.bgHover, onSecondaryContainer = palette.textPrimary,
+        tertiaryContainer = palette.bgCard, onTertiaryContainer = palette.textPrimary,
+        onTertiary = palette.bgMain, surfaceTint = Color.Transparent,
+        inversePrimary = palette.bgMain, inverseSurface = palette.textPrimary,
+        inverseOnSurface = palette.bgMain, outlineVariant = palette.borderColor,
+        errorContainer = palette.dangerBg, onErrorContainer = palette.danger, onError = DarkBg,
+        surfaceBright = palette.bgElevated, surfaceDim = palette.bgMain,
+        surfaceContainer = palette.bgCard, surfaceContainerHigh = palette.bgCard,
+        surfaceContainerHighest = palette.bgElevated, surfaceContainerLow = palette.bgCard,
+        surfaceContainerLowest = palette.bgMain
+    )
     CompositionLocalProvider(
         LocalTumbaColors provides palette,
         LocalTumbaStrings provides strings
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = neutral,
             typography = Typography,
             content = content
         )

@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,8 +43,7 @@ import com.example.R
 import com.example.ui.theme.LocalTumbaColors
 
 /**
- * The original TUMBA artwork, framed exactly like the launcher icon so the
- * in-app brand mark and the home-screen icon read as one product.
+ * In-app version of the launcher mark, without the launcher safe-zone inset.
  */
 @Composable
 fun TumbaLogo(
@@ -53,12 +52,12 @@ fun TumbaLogo(
     cornerRadius: Dp = 10.dp
 ) {
     Image(
-        painter = painterResource(id = R.drawable.app_logo),
+        painter = painterResource(id = R.drawable.tumba_document),
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(LocalTumbaColors.current.textPrimary),
         contentDescription = "TUMBA NOTES",
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(cornerRadius))
     )
 }
 
@@ -74,24 +73,12 @@ fun TumbaBrandLockup(
         TumbaLogo(size = logSize, cornerRadius = logSize / 3.4f)
         Spacer(modifier = Modifier.width(10.dp))
         Column {
-            Text(
-                text = "TUMBA",
-                fontWeight = FontWeight.Black,
-                fontSize = 15.sp,
-                letterSpacing = 2.6.sp,
-                color = colors.textPrimary
-            )
-            Text(
-                text = "NOTES",
-                fontWeight = FontWeight.Medium,
-                fontSize = 9.sp,
-                letterSpacing = 4.2.sp,
-                color = colors.accent
-            )
+            Text("TUMBA NOTES", fontWeight = FontWeight.Black, fontSize = 19.sp,
+                letterSpacing = 0.2.sp, color = colors.textPrimary)
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 9.5.sp,
+                    fontSize = 13.sp,
                     color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -135,12 +122,8 @@ fun TumbaPill(
     }
 }
 
-/**
- * Primary action button with the brand gradient, soft glow shadow and a
- * spring press animation.
- */
 @Composable
-fun TumbaGradientButton(
+fun TumbaPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -153,17 +136,17 @@ fun TumbaGradientButton(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 900f, dampingRatio = 0.7f),
+        animationSpec = androidx.compose.animation.core.tween(170),
         label = "button-scale"
     )
 
     val contentColor = if (colors.isLight) Color.White else colors.bgMain
     Row(
         modifier = modifier
-            .height(height)
+            .heightIn(min = maxOf(height, 48.dp))
             .scale(scale)
-            .clip(RoundedCornerShape(14.dp))
-            .background(brush ?: colors.brandBrush)
+            .clip(CircleShape)
+            .background(brush ?: androidx.compose.ui.graphics.SolidColor(colors.accent))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +167,6 @@ fun TumbaGradientButton(
     }
 }
 
-/** Section label with a small gradient tick, replacing flat monospace captions. */
 @Composable
 fun TumbaSectionLabel(
     text: String,
@@ -193,23 +175,7 @@ fun TumbaSectionLabel(
 ) {
     val colors = LocalTumbaColors.current
     val tint = accent ?: colors.accent
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(width = 3.dp, height = 13.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(tint)
-        )
-        Spacer(modifier = Modifier.width(7.dp))
-        Text(
-            text = text.uppercase(),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.SansSerif,
-            color = colors.textSecondary,
-            letterSpacing = 1.4.sp
-        )
-    }
+    Text(text, modifier, color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 /** Round icon button with a tinted translucent surface. */
@@ -220,7 +186,7 @@ fun TumbaCircleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color? = null,
-    size: Dp = 34.dp,
+    size: Dp = 48.dp,
     background: Color? = null
 ) {
     val colors = LocalTumbaColors.current

@@ -78,7 +78,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val db = TumbaDatabase.getDatabase(context, this)
                 db.noteDao().updateReminder(noteId, null)
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Do not log notification contents or platform exception messages.
             } finally {
                 pendingResult.finish()
             }

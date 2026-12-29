@@ -277,6 +277,7 @@ object TextFormatUtils {
             nObj.put("createdAt", note.createdAt)
             nObj.put("updatedAt", note.updatedAt)
             nObj.put("color", note.color)
+            nObj.put("reminderAt", note.reminderAt ?: JSONObject.NULL)
             notesArray.put(nObj)
         }
         root.put("notes", notesArray)
@@ -292,6 +293,7 @@ object TextFormatUtils {
             fObj.put("icon", folder.icon)
             fObj.put("description", folder.description)
             fObj.put("createdAt", folder.createdAt)
+            fObj.put("isPinned", folder.isPinned)
             foldersArray.put(fObj)
         }
         root.put("folders", foldersArray)
@@ -330,8 +332,7 @@ object TextFormatUtils {
         sObj.put("language", backup.settings.language)
         sObj.put("historyRetentionCount", backup.settings.historyRetentionCount)
         sObj.put("defaultTemplateId", backup.settings.defaultTemplateId ?: JSONObject.NULL)
-        sObj.put("profileNickname", backup.settings.profileNickname)
-        sObj.put("profileAvatarPath", backup.settings.profileAvatarPath ?: JSONObject.NULL)
+        sObj.put("folderSort", backup.settings.folderSort)
         root.put("settings", sObj)
 
         // Templates
@@ -385,7 +386,7 @@ object TextFormatUtils {
             aObj.put("noteId", att.noteId)
             aObj.put("fileName", att.fileName)
             aObj.put("mimeType", att.mimeType)
-            aObj.put("localPath", att.localPath)
+            aObj.put("data", backup.attachmentData.getValue(att.id))
             aObj.put("fileSize", att.fileSize)
             aObj.put("createdAt", att.createdAt)
             attachmentsArray.put(aObj)
@@ -404,206 +405,118 @@ object TextFormatUtils {
         }
         root.put("journalEntries", journalArray)
 
-        return root.toString(2)
+        return root.toString()
     }
 
-    fun parseBackupJson(jsonString: String): BackupData {
-        val root = JSONObject(jsonString)
-        val version = root.optString("version", "1.0.0")
-        val timestamp = root.optLong("timestamp", System.currentTimeMillis())
+    fun parseBackupJson(jsonString: String): BackupData = decode(JSONObject(jsonString))
 
-        val notesList = mutableListOf<Note>()
-        val notesArray = root.optJSONArray("notes") ?: JSONArray()
-        for (i in 0 until notesArray.length()) {
-            val obj = notesArray.getJSONObject(i)
-            notesList.add(
-                Note(
-                    id = obj.getString("id"),
-                    title = obj.optString("title", "Untitled Note"),
-                    content = obj.optString("content", ""),
-                    folderId = if (obj.isNull("folderId")) null else obj.optString("folderId"),
-                    isFavorite = obj.optBoolean("isFavorite", false),
-                    isPinned = obj.optBoolean("isPinned", false),
-                    isArchived = obj.optBoolean("isArchived", false),
-                    inTrash = obj.optBoolean("inTrash", false),
-                    trashedAt = if (obj.isNull("trashedAt")) null else obj.optLong("trashedAt"),
-                    createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                    updatedAt = obj.optLong("updatedAt", System.currentTimeMillis()),
-                    color = obj.optString("color", "#202124")
-                )
-            )
+    internal fun decode(root: JSONObject): BackupData {
+        fun JSONObject.str(key: String) = get(key) as String
+        fun JSONObject.bool(key: String) = get(key) as Boolean
+        fun JSONObject.number(key: String): Long {
+            val v = get(key)
+            require(v is Long || v is Int)
+            return (v as Number).toLong().also { require(it >= 0) }
         }
-
-        val foldersList = mutableListOf<Folder>()
-        val foldersArray = root.optJSONArray("folders") ?: JSONArray()
-        for (i in 0 until foldersArray.length()) {
-            val obj = foldersArray.getJSONObject(i)
-            foldersList.add(
-                Folder(
-                    id = obj.getString("id"),
-                    name = obj.getString("name"),
-                    parentId = if (obj.isNull("parentId")) null else obj.optString("parentId"),
-                    color = obj.optString("color", "#8E9096"),
-                    icon = obj.optString("icon", "folder"),
-                    description = obj.optString("description", ""),
-                    createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                )
-            )
+        fun JSONObject.optional(key: String) = if (isNull(key)) null else str(key)
+        fun JSONObject.date(key: String) = if (isNull(key)) null else number(key)
+        val version = root.str("version")
+        require(version in setOf("1.0.0", "2.0.0", "3.0.0"))
+        val v3 = version == "3.0.0"
+        fun rows(key: String, legacyOptional: Boolean = false): List<JSONObject> {
+            if (legacyOptional && version == "1.0.0" && !root.has(key)) return emptyList()
+            val arr = root.getJSONArray(key)
+            require(arr.length() <= 50000)
+            return List(arr.length()) { arr.getJSONObject(it) }
         }
-
-        val tagsList = mutableListOf<Tag>()
-        val tagsArray = root.optJSONArray("tags") ?: JSONArray()
-        for (i in 0 until tagsArray.length()) {
-            val obj = tagsArray.getJSONObject(i)
-            tagsList.add(
-                Tag(
-                    id = obj.getString("id"),
-                    name = obj.getString("name"),
-                    color = obj.optString("color", "#B7B9BE")
-                )
-            )
-        }
-
-        val noteTagsList = mutableListOf<Pair<String, String>>()
-        val noteTagsArray = root.optJSONArray("noteTags") ?: JSONArray()
-        for (i in 0 until noteTagsArray.length()) {
-            val obj = noteTagsArray.getJSONObject(i)
-            val noteId = obj.optString("noteId")
-            val tagId = obj.optString("tagId")
-            if (noteId.isNotEmpty() && tagId.isNotEmpty()) {
-                noteTagsList.add(Pair(noteId, tagId))
-            }
-        }
-
-        val settingsObj = root.optJSONObject("settings")
-        val appSettings = if (settingsObj != null) {
-            AppSettings(
-                theme = settingsObj.optString("theme", "dark"),
-                accent = settingsObj.optString("accent", "silver"),
-                compactMode = settingsObj.optBoolean("compactMode", false),
-                isGridView = settingsObj.optBoolean("isGridView", true),
-                fontSize = settingsObj.optString("fontSize", "medium"),
-                defaultSort = settingsObj.optString("defaultSort", "updated-desc"),
-                autosaveIntervalMs = settingsObj.optLong("autosaveIntervalMs", 800L),
-                editorFontFamily = settingsObj.optString("editorFontFamily", "sans"),
-                language = settingsObj.optString("language", "uk"),
-                historyRetentionCount = settingsObj.optInt("historyRetentionCount", 25),
-                defaultTemplateId = if (settingsObj.isNull("defaultTemplateId")) null else settingsObj.optString("defaultTemplateId"),
-                profileNickname = settingsObj.optString("profileNickname", "TUMBA User"),
-                profileAvatarPath = if (settingsObj.isNull("profileAvatarPath")) null else settingsObj.optString("profileAvatarPath")
-            )
-        } else {
-            AppSettings()
-        }
-
-        // Templates
-        val templatesList = mutableListOf<NoteTemplate>()
-        val templatesArray = root.optJSONArray("templates")
-        if (templatesArray != null) {
-            for (i in 0 until templatesArray.length()) {
-                val obj = templatesArray.getJSONObject(i)
-                templatesList.add(
-                    NoteTemplate(
-                        id = obj.getString("id"),
-                        title = obj.getString("title"),
-                        description = obj.optString("description", ""),
-                        icon = obj.optString("icon", "file-text"),
-                        content = obj.optString("content", ""),
-                        category = obj.optString("category", "General"),
-                        isDefault = obj.optBoolean("isDefault", false),
-                        isBuiltIn = obj.optBoolean("isBuiltIn", false),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                    )
-                )
-            }
-        }
-
-        // Note Revisions
-        val revisionsList = mutableListOf<NoteRevision>()
-        val revisionsArray = root.optJSONArray("noteRevisions")
-        if (revisionsArray != null) {
-            for (i in 0 until revisionsArray.length()) {
-                val obj = revisionsArray.getJSONObject(i)
-                revisionsList.add(
-                    NoteRevision(
-                        id = obj.getString("id"),
-                        noteId = obj.getString("noteId"),
-                        title = obj.optString("title", ""),
-                        content = obj.optString("content", ""),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                        revisionLabel = obj.optString("revisionLabel", "Saved version")
-                    )
-                )
-            }
-        }
-
-        // Links
-        val linksList = mutableListOf<NoteLink>()
-        val linksArray = root.optJSONArray("links")
-        if (linksArray != null) {
-            for (i in 0 until linksArray.length()) {
-                val obj = linksArray.getJSONObject(i)
-                linksList.add(
-                    NoteLink(
-                        id = obj.getString("id"),
-                        sourceNoteId = obj.getString("sourceNoteId"),
-                        targetNoteId = obj.getString("targetNoteId"),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                    )
-                )
-            }
-        }
-
-        // Attachments
-        val attachmentsList = mutableListOf<Attachment>()
-        val attachmentsArray = root.optJSONArray("attachments")
-        if (attachmentsArray != null) {
-            for (i in 0 until attachmentsArray.length()) {
-                val obj = attachmentsArray.getJSONObject(i)
-                attachmentsList.add(
-                    Attachment(
-                        id = obj.getString("id"),
-                        noteId = obj.getString("noteId"),
-                        fileName = obj.getString("fileName"),
-                        mimeType = obj.optString("mimeType", "application/octet-stream"),
-                        localPath = obj.getString("localPath"),
-                        fileSize = obj.optLong("fileSize", 0L),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
-                    )
-                )
-            }
-        }
-
-        // Journal Entries
-        val journalList = mutableListOf<JournalEntry>()
-        val journalArray = root.optJSONArray("journalEntries")
-        if (journalArray != null) {
-            for (i in 0 until journalArray.length()) {
-                val obj = journalArray.getJSONObject(i)
-                journalList.add(
-                    JournalEntry(
-                        dateKey = obj.getString("dateKey"),
-                        noteId = obj.getString("noteId"),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
-                    )
-                )
-            }
-        }
-
-        return BackupData(
-            version = version,
-            timestamp = timestamp,
-            notes = notesList,
-            folders = foldersList,
-            tags = tagsList,
-            noteTags = noteTagsList,
-            settings = appSettings,
-            templates = templatesList,
-            noteRevisions = revisionsList,
-            links = linksList,
-            attachments = attachmentsList,
-            journalEntries = journalList
+        val s = root.getJSONObject("settings")
+        fun setting(key: String, default: String) = if (s.has(key)) s.str(key) else default
+        val settings = AppSettings(
+            theme = setting("theme", "dark"), accent = setting("accent", "silver"),
+            compactMode = s.has("compactMode") && s.bool("compactMode"),
+            isGridView = !s.has("isGridView") || s.bool("isGridView"),
+            fontSize = setting("fontSize", "medium"), defaultSort = setting("defaultSort", "updated-desc"),
+            autosaveIntervalMs = if (s.has("autosaveIntervalMs")) s.number("autosaveIntervalMs") else 800,
+            editorFontFamily = setting("editorFontFamily", "sans"), language = setting("language", "uk"),
+            historyRetentionCount = if (s.has("historyRetentionCount"))
+                s.number("historyRetentionCount").also { require(it in 1..500) }.toInt() else 25,
+            defaultTemplateId = s.optional("defaultTemplateId"),
+            folderSort = if (v3) s.str("folderSort") else "name"
         )
+        require(settings.autosaveIntervalMs in 100..60000 && settings.language in listOf("uk", "ru", "en"))
+        require(settings.folderSort in listOf("name", "newest", "count"))
+        val bytes = mutableMapOf<String, String>()
+        return BackupData(
+            version, root.number("timestamp"),
+            notes = rows("notes").map { n ->
+                Note(n.str("id"), n.str("title"), n.str("content"), n.optional("folderId"),
+                    n.bool("isFavorite"), n.bool("isPinned"), n.bool("isArchived"), n.bool("inTrash"),
+                    n.date("trashedAt"), n.number("createdAt"), n.number("updatedAt"),
+                    if (version == "1.0.0" && !n.has("color")) "#202124" else n.str("color"),
+                    if (v3) n.date("reminderAt") else null)
+            },
+            folders = rows("folders").map { f ->
+                Folder(f.str("id"), f.str("name"), f.optional("parentId"), f.str("color"),
+                    f.str("icon"), f.str("description"), f.number("createdAt"), v3 && f.bool("isPinned"))
+            },
+            tags = rows("tags").map { Tag(it.str("id"), it.str("name"), it.str("color")) },
+            noteTags = rows("noteTags").map { it.str("noteId") to it.str("tagId") },
+            settings = settings,
+            templates = rows("templates", true).map { t ->
+                NoteTemplate(t.str("id"), t.str("title"), t.str("description"), t.str("icon"),
+                    t.str("content"), t.str("category"), t.bool("isDefault"), t.bool("isBuiltIn"), t.number("createdAt"))
+            },
+            noteRevisions = rows("noteRevisions", true).map { r ->
+                NoteRevision(r.str("id"), r.str("noteId"), r.str("title"), r.str("content"),
+                    r.number("createdAt"), r.str("revisionLabel"))
+            },
+            links = rows("links", true).map { l ->
+                NoteLink(l.str("id"), l.str("sourceNoteId"), l.str("targetNoteId"), l.number("createdAt"))
+            },
+            attachments = rows("attachments", true).map { a ->
+                if (v3) bytes[a.str("id")] = a.str("data")
+                // Never follow a path from an untrusted document, even a legacy one.
+                Attachment(a.str("id"), a.str("noteId"), a.str("fileName"), a.str("mimeType"),
+                    "", a.number("fileSize"), a.number("createdAt"))
+            },
+            journalEntries = rows("journalEntries", true).map { e ->
+                JournalEntry(e.str("dateKey"), e.str("noteId"), e.number("createdAt"), e.number("updatedAt"))
+            },
+            attachmentData = bytes
+        ).also { it.validateReferences() }
+    }
+}
+
+internal fun BackupData.validateReferences() {
+    fun ids(items: List<String>): Set<String> {
+        require(items.all { it.isNotBlank() && it.length <= 512 && it.none(Char::isISOControl) })
+        return items.toSet().also { require(it.size == items.size) }
+    }
+    val n = ids(notes.map { it.id })
+    val f = ids(folders.map { it.id })
+    val t = ids(tags.map { it.id })
+    val templatesById = ids(templates.map { it.id })
+    ids(noteRevisions.map { it.id })
+    ids(attachments.map { it.id })
+    ids(links.map { it.id })
+    ids(journalEntries.map { it.dateKey })
+    require(settings.defaultTemplateId == null || settings.defaultTemplateId in templatesById)
+    require(notes.all { it.folderId == null || it.folderId in f })
+    require(noteTags.distinct().size == noteTags.size && noteTags.all { it.first in n && it.second in t })
+    require(noteRevisions.all { it.noteId in n } && journalEntries.all { it.noteId in n })
+    require(links.all { it.sourceNoteId in n && it.targetNoteId in n })
+    require(links.distinctBy { it.sourceNoteId to it.targetNoteId }.size == links.size)
+    require(attachments.all {
+        it.noteId in n && it.fileSize >= 0 && it.fileName.isNotBlank() &&
+            it.fileName.none { c -> c == '/' || c == '\\' || c.isISOControl() }
+    })
+    val parents = folders.associate { it.id to it.parentId }
+    for (folder in folders) {
+        var id = folder.parentId
+        var depth = 0
+        while (id != null) {
+            require(id in f && ++depth <= 128)
+            id = parents[id]
+        }
     }
 }

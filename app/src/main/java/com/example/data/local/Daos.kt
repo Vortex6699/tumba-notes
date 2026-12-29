@@ -57,6 +57,9 @@ interface NoteDao {
 
 @Dao
 interface FolderDao {
+    @Query("UPDATE folders SET isPinned = NOT isPinned WHERE id = :id")
+    suspend fun togglePin(id: String)
+
     @Query("SELECT * FROM folders ORDER BY name ASC")
     fun getAllFolders(): Flow<List<FolderEntity>>
 
@@ -82,6 +85,9 @@ interface FolderDao {
 @Dao
 interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name ASC")
+    suspend fun getAllTagsOnce(): List<TagEntity>
+
+    @Query("SELECT * FROM tags ORDER BY name ASC")
     fun getAllTags(): Flow<List<TagEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -99,6 +105,9 @@ interface TagDao {
 
 @Dao
 interface NoteTagDao {
+    @Query("SELECT * FROM note_tags")
+    suspend fun getAllNoteTagsOnce(): List<NoteTagEntity>
+
     @Query("SELECT * FROM note_tags")
     fun getAllNoteTags(): Flow<List<NoteTagEntity>>
 
@@ -123,6 +132,12 @@ interface NoteTagDao {
 
 @Dao
 interface SettingDao {
+    @Query("DELETE FROM settings WHERE `key` = :key")
+    suspend fun remove(key: String)
+
+    @Query("SELECT * FROM settings")
+    suspend fun getAllSettingsOnce(): List<SettingEntity>
+
     @Query("SELECT * FROM settings")
     fun getAllSettings(): Flow<List<SettingEntity>>
 
@@ -138,6 +153,9 @@ interface SettingDao {
 
 @Dao
 interface LinkDao {
+    @Query("SELECT * FROM links")
+    suspend fun getAllLinksOnce(): List<LinkEntity>
+
     @Query("SELECT * FROM links")
     fun getAllLinks(): Flow<List<LinkEntity>>
 
@@ -170,6 +188,9 @@ interface NoteRevisionDao {
 
     @Query("SELECT * FROM note_revisions WHERE noteId = :noteId ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatestRevision(noteId: String): NoteRevisionEntity?
+
+    @Query("SELECT * FROM note_revisions")
+    suspend fun getAllRevisionsOnce(): List<NoteRevisionEntity>
 
     @Query("SELECT * FROM note_revisions")
     fun getAllRevisions(): Flow<List<NoteRevisionEntity>>
@@ -223,6 +244,9 @@ interface TemplateDao {
 @Dao
 interface AttachmentDao {
     @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
+    suspend fun getAllAttachmentsOnce(): List<AttachmentEntity>
+
+    @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
     fun getAllAttachments(): Flow<List<AttachmentEntity>>
 
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY createdAt ASC")
@@ -252,6 +276,12 @@ interface AttachmentDao {
 
 @Dao
 interface JournalDao {
+    @Query("DELETE FROM journal_entries WHERE noteId = :noteId")
+    suspend fun deleteForNote(noteId: String)
+
+    @Query("SELECT * FROM journal_entries ORDER BY dateKey DESC")
+    suspend fun getAllJournalEntriesOnce(): List<JournalEntryEntity>
+
     @Query("SELECT * FROM journal_entries ORDER BY dateKey DESC")
     fun getAllJournalEntries(): Flow<List<JournalEntryEntity>>
 

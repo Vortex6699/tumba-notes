@@ -511,7 +511,7 @@ class ChecklistMutedSpan(color: Int) : ForegroundColorSpan(color)
 
 /** Draws checklist markers as a consistent native-looking control while retaining Markdown text. */
 class CheckboxSpan(private val density: Float, private val checked: Boolean) : ReplacementSpan() {
-    private val amber = Color.rgb(214, 165, 108)
+    private val tickBackground = Color.WHITE
 
     override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int = (28f * density).toInt()
 
@@ -524,12 +524,12 @@ class CheckboxSpan(private val density: Float, private val checked: Boolean) : R
         val oldColor = paint.color
         val oldStyle = paint.style
         val oldWidth = paint.strokeWidth
-        paint.color = if (checked) amber else oldColor
+        paint.color = if (checked) tickBackground else oldColor
         paint.style = if (checked) Paint.Style.FILL else Paint.Style.STROKE
         paint.strokeWidth = 1.6f * density
         canvas.drawRoundRect(rect, 4f * density, 4f * density, paint)
         if (checked) {
-            paint.color = Color.rgb(30, 30, 30)
+            paint.color = Color.rgb(13, 13, 13)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2f * density
             paint.strokeCap = Paint.Cap.ROUND
@@ -553,6 +553,7 @@ fun TumbaWysiwygEditor(
     initialContent: String,
     fontSize: Float = 16f,
     fontFamilyStyle: String = "sans",
+    readOnly: Boolean = false,
     placeholderText: String = "",
     overrideTextColor: androidx.compose.ui.graphics.Color? = null,
     overrideMutedColor: androidx.compose.ui.graphics.Color? = null,
@@ -576,7 +577,7 @@ fun TumbaWysiwygEditor(
         Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
     }
     val codeBgColorInt = remember(isLight) {
-        if (isLight) Color.parseColor("#E8EAED") else Color.parseColor("#26282C")
+        if (isLight) Color.parseColor("#EAEAEA") else Color.parseColor("#292929")
     }
 
     AndroidView(
@@ -591,7 +592,14 @@ fun TumbaWysiwygEditor(
                 gravity = Gravity.TOP or Gravity.START
                 imeOptions = EditorInfo.IME_ACTION_NONE
                 isVerticalScrollBarEnabled = true
-                setLineSpacing(0f, 1.55f)
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
+                setSingleLine(false)
+                setHorizontallyScrolling(false)
+                breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+                hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+                setLinkTextColor(accentColorInt)
+                highlightColor = (accentColorInt and 0x00ffffff) or 0x4d000000
 
                 typeface = when (fontFamilyStyle) {
                     "serif" -> Typeface.SERIF
@@ -613,7 +621,7 @@ fun TumbaWysiwygEditor(
                     if (url.startsWith("note://")) {
                         val targetTitle = url.removePrefix("note://")
                         onLinkTapped?.invoke(targetTitle)
-                    } else if (url.isNotBlank()) {
+                    } else if (Uri.parse(url).scheme?.lowercase() in setOf("http", "https", "mailto", "tel")) {
                         runCatching {
                             ctx.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -650,6 +658,11 @@ fun TumbaWysiwygEditor(
             }
         },
         update = { editText ->
+            state.onContentChange = onContentChanged
+            if (editText.readMode != readOnly) {
+                state.isUpdatingInternally = true
+                try { editText.changeReadMode(readOnly) } finally { state.isUpdatingInternally = false }
+            }
             editText.setTextColor(primaryTextColorInt)
             editText.setHintTextColor(mutedColorInt)
             editText.textSize = fontSize
@@ -658,11 +671,33 @@ fun TumbaWysiwygEditor(
                 "mono" -> Typeface.MONOSPACE
                 else -> Typeface.SANS_SERIF
             }
+            editText.applyTextLeading()
         }
     )
 }
 
 class TumbaRichEditText(context: Context) : EditText(context) {
+    private val writer = keyListener
+    var readMode = false
+        private set
+
+    fun changeReadMode(read: Boolean) {
+        readMode = read
+        if (read) clearFocus()
+        keyListener = if (read) null else writer
+        isCursorVisible = !read
+        showSoftInputOnFocus = !read
+        setHorizontallyScrolling(false)
+    }
+
+    // TextView multiplies the font's full ascent/descent, not the nominal sp size.
+    // Add only the difference to 21/16 em so larger heading/code spans retain their metrics.
+    fun applyTextLeading() {
+        val metrics = paint.fontMetricsInt
+        val extra = textSize * (21f / 16f) - (metrics.descent - metrics.ascent)
+        if (lineSpacingExtra != extra || lineSpacingMultiplier != 1f) setLineSpacing(extra, 1f)
+    }
+
 
     private var onCheckboxTap: ((Int) -> Unit)? = null
     var onLinkClickListener: ((String) -> Unit)? = null
@@ -719,7 +754,7 @@ class TumbaRichEditText(context: Context) : EditText(context) {
 
                             // Check if tapped on checkbox at start of line
                             val lineStart = layout?.getLineStart(line) ?: 0
-                            if (off in lineStart..(lineStart + 3)) {
+                            if (!readMode && off in lineStart..(lineStart + 3)) {
                                 val full = text.toString()
                                 if (full.startsWith(RichTextConverter.CHECKBOX_UNCHECKED, lineStart) ||
                                     full.startsWith(RichTextConverter.CHECKBOX_CHECKED, lineStart)

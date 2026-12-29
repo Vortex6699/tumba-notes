@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Note
-import com.example.ui.components.TumbaGradientButton
+import com.example.ui.components.TumbaPrimaryButton
 import com.example.ui.components.TumbaLogo
 import com.example.ui.components.TumbaSectionLabel
 import com.example.ui.theme.LocalTumbaColors
@@ -101,55 +105,15 @@ fun RemindersScreen(
             .background(colors.bgMain)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.bgSidebar)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onOpenDrawer,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(Icons.Default.Menu, contentDescription = "Menu", tint = colors.textPrimary, modifier = Modifier.size(21.dp))
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = strings.reminders,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = "${active.size} ${strings.remindersActiveSuffix}",
-                        fontSize = 10.5.sp,
-                        color = colors.textSecondary
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentWarm.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.NotificationsActive,
-                        contentDescription = null,
-                        tint = colors.accentWarm,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+            TopRow(strings.reminders, onOpenDrawer) {
+                Text(active.size.toString(), Modifier.padding(16.dp), color = colors.textSecondary)
             }
 
             if (active.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(28.dp),
+                        .verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -164,12 +128,12 @@ fun RemindersScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = strings.noRemindersHint,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     Spacer(modifier = Modifier.height(18.dp))
-                    TumbaGradientButton(
+                    TumbaPrimaryButton(
                         text = strings.newNote,
                         icon = Icons.Default.Add,
                         onClick = onNewNote
@@ -260,7 +224,7 @@ private fun ReminderCard(
             if (preview.isNotBlank()) {
                 Text(
                     text = preview,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -277,20 +241,20 @@ private fun ReminderCard(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = TextFormatUtils.formatReminderDateTime(time),
-                    fontSize = 10.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.accentWarm
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = TextFormatUtils.relativeReminderTime(time),
-                    fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.SansSerif,
                     color = colors.textMuted
                 )
             }
         }
-        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
             Icon(
                 Icons.Default.EditCalendar,
                 contentDescription = strings.reminderEdit,
@@ -298,7 +262,7 @@ private fun ReminderCard(
                 modifier = Modifier.size(17.dp)
             )
         }
-        IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
             Icon(
                 Icons.Default.NotificationsActive,
                 contentDescription = strings.reminderRemove,

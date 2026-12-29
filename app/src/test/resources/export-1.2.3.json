@@ -1,0 +1,99 @@
+{
+  "settings": {
+    "autosaveIntervalMs": 800,
+    "profileNickname": "TUMBA User",
+    "compactMode": true,
+    "editorFontFamily": "sans",
+    "language": "uk",
+    "defaultSort": "updated-desc",
+    "defaultTemplateId": null,
+    "historyRetentionCount": 25,
+    "accent": "silver",
+    "isGridView": true,
+    "theme": "dark",
+    "fontSize": "medium",
+    "profileAvatarPath": null
+  },
+  "notes": [
+    {
+      "trashedAt": null,
+      "createdAt": 1700000000000,
+      "color": "#202124",
+      "isPinned": true,
+      "isArchived": false,
+      "id": "n1",
+      "inTrash": false,
+      "title": "Перша",
+      "content": "**Текст**\n\n[[Друга]]",
+      "folderId": "folder",
+      "isFavorite": true,
+      "updatedAt": 1700000000000
+    },
+    {
+      "trashedAt": null,
+      "createdAt": 1700000000000,
+      "color": "#202124",
+      "isPinned": false,
+      "isArchived": false,
+      "id": "n2",
+      "inTrash": false,
+      "title": "Друга",
+      "content": "Кінець",
+      "folderId": null,
+      "isFavorite": false,
+      "updatedAt": 1700000000000
+    }
+  ],
+  "folders": [{
+    "createdAt": 1700000000000,
+    "color": "#8E9096",
+    "name": "Тести",
+    "icon": "folder",
+    "description": "",
+    "id": "folder",
+    "parentId": null
+  }],
+  "attachments": [],
+  "noteRevisions": [{
+    "createdAt": 1700000000000,
+    "noteId": "n1",
+    "id": "r",
+    "title": "Перша",
+    "content": "Запис",
+    "revisionLabel": "Auto Save"
+  }],
+  "noteTags": [{
+    "tagId": "t",
+    "noteId": "n1"
+  }],
+  "templates": [{
+    "createdAt": 1700000000000,
+    "isDefault": false,
+    "icon": "file-text",
+    "description": "",
+    "id": "tpl",
+    "title": "Template",
+    "category": "General",
+    "isBuiltIn": false,
+    "content": "Body"
+  }],
+  "links": [{
+    "createdAt": 1700000000000,
+    "targetNoteId": "n2",
+    "id": "link",
+    "sourceNoteId": "n1"
+  }],
+  "version": "2.0.0",
+  "journalEntries": [{
+    "createdAt": 1700000000000,
+    "dateKey": "2023-11-14",
+    "noteId": "n1",
+    "updatedAt": 1700000000000
+  }],
+  "timestamp": 1700000000000,
+  "tags": [{
+    "color": "#B7B9BE",
+    "name": "тег",
+    "id": "t"
+  }]
+}

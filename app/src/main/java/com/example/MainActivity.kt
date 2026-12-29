@@ -5,7 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import com.example.ui.screens.BackupDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,11 +64,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         launchNoteId = intent?.getStringExtra(NOTIFICATION_NOTE_ID)
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
 
+            androidx.compose.runtime.SideEffect {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = settings.theme == "light"
+                bars.isAppearanceLightNavigationBars = settings.theme == "light"
+            }
             TumbaTheme(
                 themeName = settings.theme,
                 accentName = settings.accent,
@@ -76,6 +82,11 @@ class MainActivity : ComponentActivity() {
                 TumbaApp(viewModel = viewModel, initialNoteId = launchNoteId)
             }
         }
+    }
+
+    override fun onStop() {
+        viewModel.flushDrafts()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -119,7 +130,7 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
     val noteTagsMap by viewModel.noteTagsMap.collectAsStateWithLifecycle()
     val links by viewModel.links.collectAsStateWithLifecycle()
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
-    val revisions by viewModel.revisions.collectAsStateWithLifecycle()
+    val backup by viewModel.backup.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
 
@@ -150,32 +161,13 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
     val activeNote = notes.find { it.id == activeNoteId }
 
     // SAF Activity Launchers
-    var pendingImportMode by remember { mutableStateOf("merge") }
-
     val exportSafLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            viewModel.writeBackupToUri(
-                uri = uri,
-                onSuccess = { Toast.makeText(context, "Backup exported successfully", Toast.LENGTH_SHORT).show() },
-                onError = { err -> Toast.makeText(context, "Export error: $err", Toast.LENGTH_LONG).show() }
-            )
-        }
-    }
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) viewModel.exportBackup(uri) }
 
     val importSafLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.readBackupFromUri(
-                uri = uri,
-                mode = pendingImportMode,
-                onSuccess = { Toast.makeText(context, "Backup restored successfully", Toast.LENGTH_SHORT).show() },
-                onError = { err -> Toast.makeText(context, "Import error: $err", Toast.LENGTH_LONG).show() }
-            )
-        }
-    }
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) viewModel.previewBackup(uri = uri) }
 
     val attachmentPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -190,12 +182,13 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
     }
 
     // From the notes or reminders section, system back returns to the home dashboard.
-    BackHandler(enabled = drawerState.isClosed && (mobileViewMode == "list" || mobileViewMode == "reminders")) {
+    BackHandler(enabled = drawerState.isClosed && (mobileViewMode == "list" || mobileViewMode == "reminders" || mobileViewMode == "folders")) {
         viewModel.selectSection(ViewSection.HOME)
     }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = mobileViewMode != "editor" || drawerState.isOpen,
         drawerContent = {
             TumbaNavigationDrawer(
                 currentSection = currentSection,
@@ -207,6 +200,7 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
                 onNewNote = { viewModel.createNewNote() },
                 onOpenSearch = { viewModel.openSearch() },
                 onOpenSettings = { viewModel.openSettings() },
+                onOpenProfile = viewModel::openProfile,
                 onCloseDrawer = {
                     scope.launch { drawerState.close() }
                 }
@@ -228,10 +222,12 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
                         HomeScreen(
                             notes = notes,
                             folders = folders,
-                            tags = tags,
-                            noteTagsMap = noteTagsMap,
-                            profileNickname = settings.profileNickname,
-                            profileAvatarPath = settings.profileAvatarPath,
+                            folderSort = settings.folderSort,
+                            onEditFolder = { viewModel.openFolderModal(folderToEdit = it) },
+                            onDeleteFolder = viewModel::confirmDeleteFolder,
+                            onPinFolder = viewModel::toggleFolderPin,
+                            onSortFolders = viewModel::sortFolders,
+                            onMove = viewModel::moveNoteToFolder,
                             onSelectNote = { nId -> viewModel.selectNote(nId) },
                             onSelectFolder = { fId -> viewModel.selectFolder(fId) },
                             onOpenFolders = { viewModel.selectSection(ViewSection.FOLDERS) },
@@ -242,15 +238,8 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
                             onTogglePin = { nId -> viewModel.togglePin(nId) },
                             onArchiveNote = { nId -> viewModel.archiveNote(nId) },
                             onTrashNote = { nId -> viewModel.trashNote(nId) },
-                            onOpenProfile = { viewModel.openProfile() },
-                            onOpenSearch = { viewModel.openSearch() },
-                            onOpenDrawer = {
-                                scope.launch { drawerState.open() }
-                            },
-                            reminderCount = remindersNotes.count {
-                                !it.inTrash && (it.reminderAt ?: 0L) > System.currentTimeMillis()
-                            },
-                            onOpenReminders = { viewModel.selectSection(ViewSection.REMINDERS) }
+                            onOpenSearch = viewModel::openSearch,
+                            onOpenDrawer = { scope.launch { drawerState.open() } }
                         )
                     }
 
@@ -269,6 +258,10 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
 
                     "folders" -> {
                         FoldersScreen(
+                            folderSort = settings.folderSort,
+                            onSort = viewModel::sortFolders,
+                            onPin = viewModel::toggleFolderPin,
+                            onUnfiled = { viewModel.selectSection(ViewSection.UNFILED) },
                             folders = folders,
                             tags = tags,
                             notes = notes,
@@ -330,7 +323,7 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
 
                     "editor" -> {
                         NoteEditorScreen(
-                            note = activeNote,
+                            note = activeNote?.let(viewModel::draft),
                             folders = folders,
                             tags = tags,
                             allNotes = notes,
@@ -431,30 +424,22 @@ fun TumbaApp(viewModel: TumbaViewModel, initialNoteId: String? = null) {
                 "autosaveIntervalMs" -> viewModel.updateAutosaveInterval(value.toLongOrNull() ?: 800L)
             }
         },
-        onExportBackupJson = {
-            TextFormatUtils.backupToJson(viewModel.generateBackupData(revisions))
-        },
-        onImportBackupJson = { json, mode, onResult ->
-            viewModel.importBackupFromString(
-                json = json,
-                mode = mode,
-                onSuccess = { onResult(Result.success("Database restored successfully")) },
-                onError = { err -> onResult(Result.failure(Exception(err))) }
-            )
-        },
-        onExportSaf = {
-            val dateStr = TextFormatUtils.formatDateKey(System.currentTimeMillis())
-            exportSafLauncher.launch("tumba_backup_$dateStr.json")
-        },
-        onImportSaf = { mode ->
-            pendingImportMode = mode
-            importSafLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
-        },
+        onExportSaf = { exportSafLauncher.launch("tumba_backup_${TextFormatUtils.formatDateKey(System.currentTimeMillis())}.json") },
+        onImportSaf = { importSafLauncher.launch(arrayOf("*/*")) },
+        onSendJson = viewModel::sendJson,
+        onPaste = { viewModel.previewBackup(json = it) },
+        onRecovery = if (isSettingsOpen && viewModel.hasRecovery()) ({ viewModel.previewBackup() }) else null,
         onClearAllData = {
             viewModel.confirmClearAllData()
         },
         onClose = { viewModel.closeSettings() }
     )
+
+    BackupDialog(backup, viewModel::restore) {
+        if (backup is com.example.ui.viewmodel.BackupState.Result &&
+            !(backup as com.example.ui.viewmodel.BackupState.Result).error) viewModel.closeSettings()
+        viewModel.dismissBackup()
+    }
 
     // Folder Dialog
     FolderDialog(

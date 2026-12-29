@@ -37,7 +37,7 @@ object ReminderScheduler {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, reminderTime, pendingIntent)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Do not log notification contents or platform exception messages.
         }
     }
 

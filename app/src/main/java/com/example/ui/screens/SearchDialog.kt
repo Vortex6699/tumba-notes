@@ -1,4 +1,5 @@
 package com.example.ui.screens
+import androidx.compose.foundation.layout.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,7 +118,7 @@ fun SearchDialog(
 
     val filteredNotes = remember(
         notes, query, selectedFolderId, selectedTagId, favoritesOnly, pinnedOnly,
-        hasAttachmentsOnly, hasLinksOnly, includeArchived
+        hasAttachmentsOnly, hasLinksOnly, includeArchived, tags, folders, noteTagsMap, attachments, links
     ) {
         val q = query.trim().lowercase()
         notes.filter { note ->
@@ -154,17 +155,12 @@ fun SearchDialog(
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.85f)
-                .clip(RoundedCornerShape(14.dp))
-                .border(1.dp, colors.border, RoundedCornerShape(14.dp)),
-            color = colors.panelBackground
+            modifier = Modifier.fillMaxSize(), color = colors.bgMain
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                 // Search Input Header
                 Row(
                     modifier = Modifier
@@ -181,16 +177,11 @@ fun SearchDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     OutlinedTextField(
                         value = query,
-                        onValueChange = {
-                            query = it
-                            if (it.length >= 3) {
-                                onRecordQuery(it)
-                            }
-                        },
+                        onValueChange = { query = it },
                         placeholder = {
                             Text(
                                 strings.searchPlaceholder,
-                                color = colors.textSecondary.copy(alpha = 0.5f),
+                                color = colors.textSecondary,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         },
@@ -200,8 +191,8 @@ fun SearchDialog(
                             unfocusedBorderColor = Color.Transparent,
                             focusedTextColor = colors.textPrimary,
                             unfocusedTextColor = colors.textPrimary,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent
+                            focusedContainerColor = colors.bgElevated,
+                            unfocusedContainerColor = colors.bgElevated
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -225,171 +216,55 @@ fun SearchDialog(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChip(
-                        selected = favoritesOnly,
-                        onClick = { favoritesOnly = !favoritesOnly },
-                        label = { Text(strings.favorites, fontSize = 11.sp) },
-                        leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(13.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.accent.copy(alpha = 0.2f),
-                            selectedLabelColor = colors.accent,
-                            containerColor = colors.cardBackground,
-                            labelColor = colors.textSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(borderColor = if (favoritesOnly) colors.accent else colors.border, enabled = true, selected = favoritesOnly)
-                    )
-
-                    FilterChip(
-                        selected = pinnedOnly,
-                        onClick = { pinnedOnly = !pinnedOnly },
-                        label = { Text(strings.pinned, fontSize = 11.sp) },
-                        leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(13.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.accent.copy(alpha = 0.2f),
-                            selectedLabelColor = colors.accent,
-                            containerColor = colors.cardBackground,
-                            labelColor = colors.textSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(borderColor = if (pinnedOnly) colors.accent else colors.border, enabled = true, selected = pinnedOnly)
-                    )
-
-                    FilterChip(
-                        selected = hasAttachmentsOnly,
-                        onClick = { hasAttachmentsOnly = !hasAttachmentsOnly },
-                        label = { Text(strings.filterHasAttachments, fontSize = 11.sp) },
-                        leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(13.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.accent.copy(alpha = 0.2f),
-                            selectedLabelColor = colors.accent,
-                            containerColor = colors.cardBackground,
-                            labelColor = colors.textSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(borderColor = if (hasAttachmentsOnly) colors.accent else colors.border, enabled = true, selected = hasAttachmentsOnly)
-                    )
-
-                    FilterChip(
-                        selected = hasLinksOnly,
-                        onClick = { hasLinksOnly = !hasLinksOnly },
-                        label = { Text(strings.filterHasLinks, fontSize = 11.sp) },
-                        leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(13.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.accent.copy(alpha = 0.2f),
-                            selectedLabelColor = colors.accent,
-                            containerColor = colors.cardBackground,
-                            labelColor = colors.textSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(borderColor = if (hasLinksOnly) colors.accent else colors.border, enabled = true, selected = hasLinksOnly)
-                    )
-
-                    FilterChip(
-                        selected = includeArchived,
-                        onClick = { includeArchived = !includeArchived },
-                        label = { Text(strings.includeArchived, fontSize = 11.sp) },
-                        leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(13.dp)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.accent.copy(alpha = 0.2f),
-                            selectedLabelColor = colors.accent,
-                            containerColor = colors.cardBackground,
-                            labelColor = colors.textSecondary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(borderColor = if (includeArchived) colors.accent else colors.border, enabled = true, selected = includeArchived)
-                    )
-                }
-
-                HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
-
-                // Results or Search History
-                if (query.isBlank() && searchHistory.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = strings.searchHistoryTitle.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textSecondary,
-                                letterSpacing = 0.5.sp
-                            )
-                        )
-                        TextButton(onClick = onClearHistory) {
-                            Text(strings.clearHistory, fontSize = 11.sp, color = colors.accent)
+                    @Composable fun Filter(label: String, active: Boolean, toggle: () -> Unit) {
+                        FilterChip(selected = active, onClick = toggle, label = { Text(label) },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.accent,
+                                selectedLabelColor = colors.bgMain), modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                    Filter(strings.favorites, favoritesOnly) { favoritesOnly = !favoritesOnly }
+                    Filter(strings.pinned, pinnedOnly) { pinnedOnly = !pinnedOnly }
+                    Filter(strings.filterHasAttachments, hasAttachmentsOnly) { hasAttachmentsOnly = !hasAttachmentsOnly }
+                    Filter(strings.filterHasLinks, hasLinksOnly) { hasLinksOnly = !hasLinksOnly }
+                    Filter(strings.includeArchived, includeArchived) { includeArchived = !includeArchived }
+                    folders.forEach { folder ->
+                        Filter(folder.name, selectedFolderId == folder.id) {
+                            selectedFolderId = if (selectedFolderId == folder.id) null else folder.id
                         }
                     }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().height(160.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp)
-                    ) {
-                        items(searchHistory, key = { it.id }) { item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { query = item.query }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.History, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(item.query, color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                    tags.forEach { tag ->
+                        Filter("#${tag.name}", selectedTagId == tag.id) {
+                            selectedTagId = if (selectedTagId == tag.id) null else tag.id
+                        }
+                    }
+                }
+                HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
+
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (query.isBlank() && searchHistory.isNotEmpty()) {
+                        item {
+                            SectionRow(strings.searchHistoryTitle) {
+                                TextButton(onClearHistory) { Text(strings.clearHistory) }
+                            }
+                        }
+                        item {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                searchHistory.forEach { old ->
+                                    androidx.compose.material3.OutlinedButton({ query = old.query }) {
+                                        Text(old.query, maxLines = 1)
+                                    }
+                                }
                             }
                         }
                     }
-                    HorizontalDivider(color = colors.border)
-                }
-
-                // Results Count
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${filteredNotes.size} ${strings.resultsSuffix}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = colors.textSecondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-
-                // Results List
-                if (filteredNotes.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.noSearchMatch,
-                            color = colors.textSecondary,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredNotes, key = { it.id }) { note ->
-                            SearchResultCard(
-                                note = note,
-                                query = query,
-                                folderName = note.folderId?.let { folderMap[it]?.name },
-                                colors = colors,
-                                onClick = {
-                                    if (query.isNotBlank()) onRecordQuery(query)
-                                    onSelectNote(note.id)
-                                    onClose()
-                                }
-                            )
+                    item { Text("${filteredNotes.size} ${strings.resultsSuffix}", color = colors.textSecondary) }
+                    if (filteredNotes.isEmpty()) item { EmptyHint(strings.noSearchMatch) }
+                    items(filteredNotes, key = { "found-" + it.id }) { note ->
+                        SearchResultCard(note, query, note.folderId?.let { folderMap[it]?.name }, colors) {
+                            if (query.isNotBlank()) onRecordQuery(query)
+                            onSelectNote(note.id)
+                            onClose()
                         }
                     }
                 }
@@ -408,7 +283,7 @@ fun SearchResultCard(
 ) {
     val strings = LocalTumbaStrings.current
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(18.dp),
         color = colors.cardBackground,
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
         modifier = Modifier
